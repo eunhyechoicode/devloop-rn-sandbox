@@ -10,7 +10,7 @@ import { runEachModel } from "./lib/compare/runEachModel.js";
 import { runStamp } from "./lib/compare/runStamp.js";
 import { callRow, summaryTable, type CallRow } from "./lib/compare/summaryTable.js";
 import { verifyExport, type Obs, type Pair } from "./lib/compare/verifyExport.js";
-import { readPriceTable } from "./lib/cost/readPriceTable.js";
+import { readPriceTable, type ModelEntry } from "./lib/cost/readPriceTable.js";
 import { datasetItemBody } from "./lib/datasets/datasetItemBody.js";
 import { DATASET_SUFFIX_ENV } from "./lib/datasets/datasetSuffixEnv.js";
 import { readDatasetFiles } from "./lib/datasets/readDatasetFiles.js";
@@ -65,7 +65,6 @@ const MODE_SETTINGS: Record<CompareMode, {
 type ModeSettings = (typeof MODE_SETTINGS)[CompareMode];
 type Dataset = Awaited<ReturnType<typeof langfuse.dataset.get>>;
 type ExperimentItem = Parameters<Parameters<Dataset["runExperiment"]>[0]["task"]>[0];
-type ModelEntry = ReturnType<typeof readPriceTable>[number];
 /** What every step after the dataset check works on. */
 type RunPlan = {
   mode: CompareMode;
@@ -89,9 +88,10 @@ runScript(async () => {
   const { datasetName, dataset } = await loadCheckedDataset(datasetSuffix(settings));
   const plan = await planRun(mode, models, settings, datasetName, dataset);
   printEstimate(plan, table);
-  if (!settings.loadModel) return printDryRunStop();
+  const loadModel = settings.loadModel;
+  if (!loadModel) return printDryRunStop();
   checkTracingIsOn();
-  const callModel = await settings.loadModel();
+  const callModel = await loadModel();
   const records: RunRecords = { rows: [], runNames: [], planned: [] };
   const failed = await runEachModel(models, (model) => runOneModel(plan, callModel, model, records));
   printSummary(plan, records);

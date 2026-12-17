@@ -1,7 +1,9 @@
-import "../langfuse/otel.js";
-import { startObservation, type LangfuseGenerationAttributes } from "@langfuse/tracing";
+// Tracing starts where a script imports runScript or trace, not here: this file loads without a
+// settings file, so runStep has a unit test.
+import { startObservation, type LangfuseGeneration, type LangfuseGenerationAttributes } from "@langfuse/tracing";
 import { costFromUsage } from "../cost/costFromUsage.js";
 import { modelPrice } from "../cost/modelPrice.js";
+import type { ModelPrice } from "../cost/readPriceTable.js";
 import { MILLISECONDS_PER_SECOND } from "../time/millisecondsPerSecond.js";
 import type { StepResult } from "./StepResult.js";
 
@@ -27,26 +29,44 @@ export async function runStep<T>(
   const price = modelPrice(attrs.model);
   const observation = startObservation(name, attrs, { asType: "generation" });
   const started = Date.now();
+  const step: StepContext = { name, observation, price, started };
   let outcome: StepOutcome<T>;
   try {
-    const stepResult = await call();
-    const metadata = { ...attrs.metadata, ...stepResult.metadata };
-    // No price or no token counts: no costDetails at all, never a cost of 0.
-    const costDetails = costFromUsage(price, stepResult.usage);
-    observation.update({ output: stepResult.output, usageDetails: stepResult.usage, ...(costDetails && { costDetails }), metadata });
-    outcome = { name, ms: Date.now() - started, usage: stepResult.usage, costDetails, ok: true, value: stepResult.value };
+    outcome = recordSuccess(step, attrs.metadata, await call());
   } catch (error) {
-    // A billed call can still fail (e.g. no text): keep whatever usage the error carries.
-    const usage = (error as { usage?: Record<string, number> })?.usage;
-    const costDetails = costFromUsage(price, usage);
-    observation.update({ level: "ERROR", statusMessage: errorText(error), usageDetails: usage, ...(costDetails && { costDetails }) });
-    outcome = { name, ms: Date.now() - started, usage, costDetails, ok: false, error };
+    outcome = recordError(step, error);
   } finally {
     observation.end();
   }
-  if (outcome.ok) console.log(`✓ ${name} ${seconds(outcome.ms)}`);
-  else console.error(`✗ ${name} ${seconds(outcome.ms)}`);
+  printStepLine(outcome);
   return outcome;
+}
+
+/** What recordSuccess and recordError need about the running step. */
+type StepContext = { name: string; observation: LangfuseGeneration; price: ModelPrice | undefined; started: number };
+
+/** The one success update. If it throws, runStep records the error instead. */
+function recordSuccess<T>(step: StepContext, attrsMetadata: LangfuseGenerationAttributes["metadata"], stepResult: StepResult<T>): StepOutcome<T> {
+  const metadata = { ...attrsMetadata, ...stepResult.metadata };
+  // No price or no token counts: no costDetails at all, never a cost of 0.
+  const costDetails = costFromUsage(step.price, stepResult.usage);
+  step.observation.update({ output: stepResult.output, usageDetails: stepResult.usage, ...(costDetails && { costDetails }), metadata });
+  return { name: step.name, ms: Date.now() - step.started, usage: stepResult.usage, costDetails, ok: true, value: stepResult.value };
+}
+
+/** The one error update. */
+function recordError<T>(step: StepContext, error: unknown): StepOutcome<T> {
+  // A billed call can still fail (e.g. no text): keep whatever usage the error carries.
+  const usage = (error as { usage?: Record<string, number> })?.usage;
+  const costDetails = costFromUsage(step.price, usage);
+  step.observation.update({ level: "ERROR", statusMessage: errorText(error), usageDetails: usage, ...(costDetails && { costDetails }) });
+  return { name: step.name, ms: Date.now() - step.started, usage, costDetails, ok: false, error };
+}
+
+/** Printed after the observation has ended. */
+function printStepLine(outcome: StepOutcome<unknown>): void {
+  if (outcome.ok) console.log(`✓ ${outcome.name} ${seconds(outcome.ms)}`);
+  else console.error(`✗ ${outcome.name} ${seconds(outcome.ms)}`);
 }
 
 /** runStep for callers that want the value: a failed step throws its error, marked with the step name. */
