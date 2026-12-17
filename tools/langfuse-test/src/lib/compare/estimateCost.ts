@@ -9,13 +9,13 @@ export const inputTokens = (text: string) => Math.ceil(text.length / 4);
  * included). A model without a price is `undefined` and left out of the total, never counted as 0.
  */
 export function estimateCost(models: { id: string; price?: ModelPrice }[], prompts: string[], outputTokens: number) {
-  const input = prompts.reduce((n, p) => n + inputTokens(p), 0);
+  const input = prompts.reduce((tokens, prompt) => tokens + inputTokens(prompt), 0);
   const usage = { input, output: outputTokens * prompts.length };
-  const perModel = models.map((m) => ({ model: m.id, usd: costFromUsage(m.price, usage)?.total }));
-  const priced = perModel.filter((m) => m.usd !== undefined);
+  const perModel = models.map((modelEntry) => ({ model: modelEntry.id, usd: costFromUsage(modelEntry.price, usage)?.total }));
+  const priced = perModel.filter((modelEstimate) => modelEstimate.usd !== undefined);
   return {
     perModel,
-    total: priced.reduce((sum, m) => sum + (m.usd ?? 0), 0),
-    excluded: perModel.filter((m) => m.usd === undefined).map((m) => m.model),
+    total: priced.reduce((sum, modelEstimate) => sum + (modelEstimate.usd ?? 0), 0),
+    excluded: perModel.filter((modelEstimate) => modelEstimate.usd === undefined).map((modelEstimate) => modelEstimate.model),
   };
 }

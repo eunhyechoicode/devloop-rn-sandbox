@@ -7,8 +7,8 @@ const page = (id: string, totalPages: number) => ({ data: [{ id }], meta: { tota
 
 /** A fake API: `get` answers the dataset lookup, `pages` the item list pages in order. */
 function api(get: () => Promise<unknown>, pages: (() => Promise<unknown>)[]) {
-  let n = 0;
-  return { datasets: { get }, datasetItems: { list: () => pages[n++]() } } as never;
+  let pageIndex = 0;
+  return { datasets: { get }, datasetItems: { list: () => pages[pageIndex++]() } } as never;
 }
 
 test("a 404 on the dataset means it does not exist", async () => {
@@ -20,7 +20,7 @@ test("all item pages are read", async () => {
     api(async () => ({ name: "d" }), [async () => page("a", 2), async () => page("b", 2)]),
     "d",
   );
-  assert.deepEqual(found?.items.map((i) => i.id), ["a", "b"]);
+  assert.deepEqual(found?.items.map((item) => item.id), ["a", "b"]);
 });
 
 test("a 404 or other failure on a later item page stops the run instead of reading as missing", async () => {

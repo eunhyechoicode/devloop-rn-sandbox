@@ -13,4 +13,4 @@ export function isSamePrompt(file: PromptFile, remote: Remote): boolean {
 }
 
 // "latest" is managed by Langfuse, so it never counts as a difference.
-const labelKey = (labels: string[]) => labels.filter((l) => l !== "latest").sort().join();
+const labelKey = (labels: string[]) => labels.filter((label) => label !== "latest").sort().join();

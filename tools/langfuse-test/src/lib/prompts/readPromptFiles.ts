@@ -19,8 +19,8 @@ export function readPromptFiles(): PromptFile[] {
   return readdirSync(PROMPT_DIR)
     .filter((file) => /\.ya?ml$/.test(file))
     .map((file) => {
-      const p = parse(readFileSync(join(PROMPT_DIR, file), "utf8")) as PromptFile;
-      if (p.type !== "text") throw new Error(`${file}: only type "text" is supported for now`);
-      return p;
+      const promptFile = parse(readFileSync(join(PROMPT_DIR, file), "utf8")) as PromptFile;
+      if (promptFile.type !== "text") throw new Error(`${file}: only type "text" is supported for now`);
+      return promptFile;
     });
 }

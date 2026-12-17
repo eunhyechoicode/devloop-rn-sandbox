@@ -13,27 +13,27 @@ export async function generation<T>(
 ): Promise<T> {
   // Read the price before the call, so a broken price table fails before any paid request.
   const price = modelPrice(attrs.model);
-  const g = startObservation(name, attrs, { asType: "generation" });
+  const observation = startObservation(name, attrs, { asType: "generation" });
   const started = Date.now();
   try {
-    const r = await call();
-    const metadata = { ...attrs.metadata, ...r.metadata };
+    const stepResult = await call();
+    const metadata = { ...attrs.metadata, ...stepResult.metadata };
     // No price or no token counts: no costDetails at all, never a cost of 0.
-    const costDetails = r.costDetails ?? costFromUsage(price, r.usage);
-    g.update({ output: r.output, usageDetails: r.usage, ...(costDetails && { costDetails }), metadata });
+    const costDetails = stepResult.costDetails ?? costFromUsage(price, stepResult.usage);
+    observation.update({ output: stepResult.output, usageDetails: stepResult.usage, ...(costDetails && { costDetails }), metadata });
     notify({ name, ms: Date.now() - started });
-    return r.value;
+    return stepResult.value;
   } catch (error) {
     // A billed call can still fail (e.g. no text): keep whatever usage the error carries.
     const usage = (error as { usage?: Record<string, number> })?.usage;
     const costDetails = costFromUsage(price, usage);
-    g.update({ level: "ERROR", statusMessage: errorText(error), usageDetails: usage, ...(costDetails && { costDetails }) });
+    observation.update({ level: "ERROR", statusMessage: errorText(error), usageDetails: usage, ...(costDetails && { costDetails }) });
     notify({ name, ms: Date.now() - started, error });
     if (error instanceof Error) Object.assign(error, { step: name }); // trace() reports which step failed
     throw error;
   } finally {
-    g.end();
+    observation.end();
   }
 }
 
-const errorText = (e: unknown) => (e instanceof Error ? e.message.slice(0, 200) : "Error");
+const errorText = (error: unknown) => (error instanceof Error ? error.message.slice(0, 200) : "Error");

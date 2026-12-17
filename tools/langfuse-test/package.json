@@ -11,7 +11,8 @@
     "gemini-text": "tsx src/gemini-text.ts",
     "gemini-video": "tsx src/gemini-video.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test 'src/**/*.test.ts'"
+    "test": "node --import tsx --test 'src/**/*.test.ts'",
+    "lint": "oxlint src"
   },
   "engines": {
     "node": ">=22"
@@ -26,6 +27,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "oxlint": "1.98.0",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2"
   }

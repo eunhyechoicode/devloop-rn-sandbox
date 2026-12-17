@@ -19,10 +19,10 @@ export async function verifyExport(fetchObs: () => Promise<Obs[]>, planned: Pair
   for (let i = 0; i < tries; i++) {
     const obs = await fetchObs();
     missing = planned.flatMap(({ model, runName, itemId }) => {
-      const item = obs.find((o) => o.name === "experiment-item-run" &&
-        o.metadata?.experiment_run_name === runName && String(o.metadata?.dataset_item_id) === itemId);
+      const item = obs.find((observation) => observation.name === "experiment-item-run" &&
+        observation.metadata?.experiment_run_name === runName && String(observation.metadata?.dataset_item_id) === itemId);
       if (!item) return [`${model} ${itemId}: no matching item span`];
-      const gen = obs.find((o) => o.type === "GENERATION" && o.parentObservationId === item.id && o.traceId === item.traceId && o.model === model);
+      const gen = obs.find((observation) => observation.type === "GENERATION" && observation.parentObservationId === item.id && observation.traceId === item.traceId && observation.model === model);
       return gen ? [] : [`${model} ${itemId}: no generation under its item span`];
     });
     if (!missing.length) break;

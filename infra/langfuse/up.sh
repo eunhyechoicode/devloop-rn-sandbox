@@ -27,17 +27,17 @@ export PATH
 
 # Home folder from the account record of the account running this script, never from $HOME.
 account_home() {
-  local h=""
+  local home_dir=""
   if [ -x /usr/bin/dscl ]; then
-    h=$(/usr/bin/dscl . -read "/Users/$1" NFSHomeDirectory | /usr/bin/sed -n 's/^NFSHomeDirectory: //p')
+    home_dir=$(/usr/bin/dscl . -read "/Users/$1" NFSHomeDirectory | /usr/bin/sed -n 's/^NFSHomeDirectory: //p')
   else
-    h=$(/usr/bin/getent passwd "$1" | /usr/bin/cut -d: -f6)
+    home_dir=$(/usr/bin/getent passwd "$1" | /usr/bin/cut -d: -f6)
   fi
-  if [ -z "$h" ] || [ ! -d "$h" ]; then
+  if [ -z "$home_dir" ] || [ ! -d "$home_dir" ]; then
     echo "ERROR: no home folder for account $1 in the account record" >&2
     exit 1
   fi
-  printf '%s\n' "$h"
+  printf '%s\n' "$home_dir"
 }
 LF_USER=$(/usr/bin/id -un)
 HOME=$(account_home "$LF_USER")
@@ -92,13 +92,13 @@ rm -f .env.tmp
 
 # One secret of $1 random bytes as hex; stops the script if openssl fails or prints nothing.
 secret() {
-  local s
-  s=$(openssl rand -hex "$1") || s=""
-  if ! [[ $s =~ ^[0-9a-f]+$ ]] || [ ${#s} -ne $(($1 * 2)) ]; then
+  local secret_hex
+  secret_hex=$(openssl rand -hex "$1") || secret_hex=""
+  if ! [[ $secret_hex =~ ^[0-9a-f]+$ ]] || [ ${#secret_hex} -ne $(($1 * 2)) ]; then
     echo "ERROR: openssl rand failed; no .env written" >&2
     exit 1
   fi
-  printf '%s' "$s"
+  printf '%s' "$secret_hex"
 }
 
 # 2. .env: reuse it, or create it when the clone has none (e.g. after an interrupted first run).
@@ -208,7 +208,7 @@ echo "All $published published ports are bound to 127.0.0.1"
 "${COMPOSE[@]}" up -d
 
 echo "Waiting for http://127.0.0.1:3000/api/public/health (up to 10 minutes)..."
-for _ in $(seq 1 120); do
+for attempt in $(seq 1 120); do
   if health=$(curl -fsS -m 5 http://127.0.0.1:3000/api/public/health 2>/dev/null); then
     echo "$health"
     "${COMPOSE[@]}" ps
