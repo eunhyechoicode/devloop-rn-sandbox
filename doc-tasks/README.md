@@ -10,3 +10,4 @@ report, and what the reviews found.
 | [DEV-4](DEV-4-claude-plugins/README.md) | Enable pstack and egm plugins in the project's .claude/settings.json | 2 | [#3](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/3) |
 | [DEV-15](DEV-15-pin-behavior-ci/README.md) | R1: Pin current behavior with tests and run the langfuse-test checks in CI | 2 | [#5](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/5) |
 | [DEV-16](DEV-16-delete-duplicates/README.md) | R2: Delete unused code and merge duplicates in langfuse-test | 3 | [#6](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/6) |
+| [DEV-17](DEV-17-descriptive-names/README.md) | R3: Add oxlint and replace single-letter names with descriptive names | 3 | [#7](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/7) |
