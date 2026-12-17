@@ -30,16 +30,7 @@ runScript(() =>
     );
     console.log("video prompt:", videoPrompt);
 
-    // Dynamic prompt → video model → local file, plus a copy in Langfuse media.
-    const file = await generation(
-      "render-video",
-      { model: VIDEO_MODEL, input: videoPrompt, metadata: { prompt_source: "dynamic:write-video-prompt" } },
-      async () => {
-        const rendered = await geminiVideo(VIDEO_MODEL, videoPrompt, { resolution: RESOLUTION, duration: DURATION });
-        const file = saveVideo(runId, rendered.value);
-        return { ...rendered, value: file, output: { file, video: mediaField(rendered.value, file.bytes) } };
-      },
-    );
+    const file = await renderVideo(videoPrompt);
     console.log(`saved ${file.path} (${file.bytes} bytes, sha256 ${file.sha256.slice(0, SHA256_PREVIEW_CHARS)}…)`);
 
     saveMetadata(runId, {
@@ -56,3 +47,16 @@ runScript(() =>
     return { path: file.path, bytes: file.bytes, sha256: file.sha256 };
   }),
 );
+
+// Dynamic prompt → video model → local file, plus a copy in Langfuse media.
+function renderVideo(videoPrompt: string) {
+  return generation(
+    "render-video",
+    { model: VIDEO_MODEL, input: videoPrompt, metadata: { prompt_source: "dynamic:write-video-prompt" } },
+    async () => {
+      const rendered = await geminiVideo(VIDEO_MODEL, videoPrompt, { resolution: RESOLUTION, duration: DURATION });
+      const file = saveVideo(runId, rendered.value);
+      return { ...rendered, value: file, output: { file, video: mediaField(rendered.value, file.bytes) } };
+    },
+  );
+}
