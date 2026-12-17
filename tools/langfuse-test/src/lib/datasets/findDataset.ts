@@ -1,4 +1,5 @@
 import type { LangfuseClient } from "@langfuse/client";
+import { isNotFound } from "../http/isNotFound.js";
 
 type Api = Pick<LangfuseClient["api"], "datasets" | "datasetItems">;
 
@@ -11,7 +12,7 @@ export async function findDataset(api: Api, name: string) {
   try {
     dataset = await api.datasets.get(name);
   } catch (error) {
-    if ((error as { statusCode?: number }).statusCode === 404) return undefined;
+    if (isNotFound(error)) return undefined;
     throw error;
   }
   const items = [];
