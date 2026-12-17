@@ -35,7 +35,16 @@ Generation() returns only the value and throws, so compare-models.ts recomputes 
 | [DEV-32-T1](DEV-32-T1.md) | Review 1 on `fbba11f` | nit | tools/langfuse-test/src/lib/observe/generation.ts:47 — for a call that throws a falsy value (undefined, null, "", 0) the line is now `✗` on stderr; the old `notify` tested `event.error` and printed `✓` on stdout. The new behavior is the correct one and no current caller throws such a value | noted; did not block |
 | [DEV-32-T1](DEV-32-T1.md) | Review 2 on `fbba11f` | nit | tools/langfuse-test/src/lib/observe/generation.ts:18 — “Only a broken price table throws” overstates the guarantee. Injected observation start, failure-update and end errors also propagated. Say “A broken price table throws before the observation starts or the call runs.” No runtime change needed. | noted; did not block |
 | [DEV-32-T2](DEV-32-T2.md) | Review 2 on `78e7a3f` | nit | tools/langfuse-test/src/compare-models.ts:133 — A rejection from runStep itself bypasses both the row and failedCalls. Reproduced with a failed second price read, observation start, error update and end. The SDK skips the item, so runEachModel reports a missing result and still fails the model. T... | noted; did not block |
+| pull request | Codex build and test on `7beaf65` | nit | doc-tasks/DEV-32-run-step-outcome/DEV-32-T2.md:19 and PR body, Known behavior differences — All falsy throws now log failure. Only null and undefined changed from a successful-looking row to an Error row. False, zero, the empty string and NaN already produced Error rows. Name null and undefined s... | noted; did not block |
+| pull request | Codex build and test on `7beaf65` | nit | doc-tasks/DEV-32-run-step-outcome/DEV-32-T2.md:19 and PR body, Known behavior differences — When runStep rejects, runEachModel reports a missing result and the script exits 1. verifyExport reports a problem only if the item span or generation is missing. With both spans supplied the export check... | noted; did not block |
+| pull request | Final review on `7beaf65` | must | Pull request body, "Known behavior differences", second point, and `doc-tasks/DEV-32-run-step-outcome/DEV-32-T2.md:19`: every falsy thrown value (`null`, `undefined`, `false`, `0`, `""`, `NaN`) now prints the failure line. Only `null` and `undefined` changed the summary row, from a row that looke... | sent back for a fix |
+| pull request | Final review on `7beaf65` | must | Same two places, third point: when `runStep` itself rejects, it is `runEachModel` that reports the missing result, and the script exits 1. The export check reports a problem only when the item span or its generation is missing. Name a failed error update as an example of a rejection; a success up... | sent back for a fix |
 
 ## Pull request
 
-The Codex build and test, the final review and the merge happen on the pull request after this page is written; their results are on the pull request and in Jira.
+| Step | Commit | Result |
+|---|---|---|
+| Codex build and test | [`7beaf65`](https://github.com/eunhyechoicode/devloop-rn-sandbox/commit/7beaf65c6c9fd5c8dc81aa73f14dfe2d95ba765b) | PASS |
+| Final review | [`7beaf65`](https://github.com/eunhyechoicode/devloop-rn-sandbox/commit/7beaf65c6c9fd5c8dc81aa73f14dfe2d95ba765b) | FAIL |
+
+Anything after these results, and the merge, is on the pull request and in Jira.

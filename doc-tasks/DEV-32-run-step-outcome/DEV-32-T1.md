@@ -15,7 +15,7 @@ Story: [DEV-32](README.md) · Jira: DEV-32-T1
 
 <!-- what-changed:start -->
 `tools/langfuse-test/src/lib/observe/generation.ts`: new `runStep(name, attrs, call)` returns a `StepOutcome<T>`: name, ms, usage, costDetails, and `ok: true` with the value or `ok: false` with the error. It records the generation as before and prints the `✓`/`✗` line itself. `generation()` is a thin wrapper with the same signature that throws the same error with `step` set. `middleware.ts` and `consoleLogger.ts` are deleted, and so is the unused `costDetails` field of `StepResult`.
-Known differences: `runStep` does not throw for a failed call, but a broken price table still throws, before the observation starts and before any paid request. A falsy thrown value (`null`, `undefined`) now prints the failure line; the old hook printed the success line.
+Known differences: `runStep` does not throw for a failed call, but a broken price table still throws, before the observation starts and before any paid request. Every falsy thrown value (`null`, `undefined`, `false`, `0`, `""`, `NaN`) now prints the failure line; the old hook printed the success line for them.
 No unit test for `runStep`: `generation.ts` loads the settings file through the OTel setup. Before-and-after real output and Langfuse records (smoke, `--mock`, a failing scratch step) prove the behavior.
 Nits: the doc comment sits on `inputTokens` in `estimateCost.ts`, and `mediaField.ts` uses `DEFAULT_MAX_MEBIBYTES * BYTES_PER_MEBIBYTE`.
 <!-- what-changed:end -->

@@ -16,7 +16,7 @@ Story: [DEV-32](README.md) · Jira: DEV-32-T2
 <!-- what-changed:start -->
 `tools/langfuse-test/src/compare-models.ts` calls `runStep` and pushes `callRow(model, scene, outcome)`. Its own timing, error-usage read, error cut, cost computation, `table` price lookup and try/catch/finally are gone. A failed call still adds the item to `failedCalls` and throws the same error, without `step`: nothing on this path reads it, and the runner logs only the message.
 `summaryTable.ts` has `callRow` and `ROW_ERROR_MAX_CHARS` (80), with a unit test in `compare.test.ts`. `modelPrice` was checked to give the same price as the removed lookup (priced, unpriced and unknown model). Rows are now pushed after the call; order is unchanged because only one call runs at a time.
-Known differences: a falsy thrown value now gives an "Error" row (the old row looked successful). If `runStep` itself rejects, there is no row and no `failedCalls` entry; the export check reports the item and the script exits 1. A failure at the observation end could leave billed usage out of the totals. The row time is `runStep`'s measure.
+Known differences: a thrown `null` or `undefined` now gives an "Error" row; the old row looked successful. `false`, `0`, `""` and `NaN` already gave an "Error" row. If `runStep` itself rejects (for example, the error update on the observation fails), there is no row and no `failedCalls` entry. runEachModel then reports the item as missing a result, and the script exits 1. A success update that throws, followed by an error update that succeeds, still gives an error row. A failure at the observation end could leave billed usage out of the totals. The row time is `runStep`'s measure.
 <!-- what-changed:end -->
 
 ## Review history
