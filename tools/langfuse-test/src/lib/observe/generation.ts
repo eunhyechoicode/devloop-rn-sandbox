@@ -11,13 +11,15 @@ export async function generation<T>(
   attrs: LangfuseGenerationAttributes,
   call: () => Promise<StepResult<T>>,
 ): Promise<T> {
+  // Read the price before the call, so a broken price table fails before any paid request.
+  const price = modelPrice(attrs.model);
   const g = startObservation(name, attrs, { asType: "generation" });
   const started = Date.now();
   try {
     const r = await call();
     const metadata = { ...attrs.metadata, ...r.metadata };
     // No price or no token counts: no costDetails at all, never a cost of 0.
-    const costDetails = r.costDetails ?? costFromUsage(modelPrice(attrs.model), r.usage);
+    const costDetails = r.costDetails ?? costFromUsage(price, r.usage);
     g.update({ output: r.output, usageDetails: r.usage, ...(costDetails && { costDetails }), metadata });
     notify({ name, ms: Date.now() - started });
     return r.value;
