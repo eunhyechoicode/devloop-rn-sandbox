@@ -1,6 +1,8 @@
 // The project's Claude Code settings must enable exactly the pstack and egm plugins,
 // each from a marketplace pinned to a fixed commit, and nothing else.
-import settings from './.claude/settings.json';
+// require, not a default import: a default import could pick a nested "default" value
+// (with "__esModule": true) and miss forbidden keys at the top level.
+const settings = require('./.claude/settings.json');
 
 test('.claude/settings.json holds only the two pinned marketplaces and two plugins', () => {
   expect(settings).toStrictEqual({
