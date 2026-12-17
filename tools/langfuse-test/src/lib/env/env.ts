@@ -5,6 +5,8 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { DATASET_SUFFIX_ENV } from "../datasets/datasetSuffixEnv.js";
+import { GEMINI_API_KEY_ENV } from "../gemini/geminiApiKeyEnv.js";
 import { readEnvFile } from "./readEnvFile.js";
 
 const ENV_FILE =
@@ -16,7 +18,7 @@ for (const key of Object.keys(process.env)) {
 }
 const fileVars = readEnvFile(ENV_FILE);
 // The test-dataset switch is per run and comes only from the shell, so the file can never undo it.
-if ("LF_DATASET_SUFFIX" in fileVars) throw new Error(`LF_DATASET_SUFFIX must be set in the shell, not in ${ENV_FILE}`);
+if (DATASET_SUFFIX_ENV in fileVars) throw new Error(`${DATASET_SUFFIX_ENV} must be set in the shell, not in ${ENV_FILE}`);
 Object.assign(process.env, fileVars);
 process.env.LANGFUSE_TRACING_ENVIRONMENT ||= "development";
 
@@ -25,7 +27,7 @@ export const config = {
   baseUrl: required("LANGFUSE_BASE_URL"),
   publicKey: required("LANGFUSE_PUBLIC_KEY"),
   secretKey: required("LANGFUSE_SECRET_KEY"),
-  geminiApiKey: process.env.GEMINI_API_KEY || undefined,
+  geminiApiKey: process.env[GEMINI_API_KEY_ENV] || undefined,
 };
 
 function required(key: string): string {

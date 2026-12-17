@@ -12,6 +12,7 @@ import { verifyExport, type Obs, type Pair } from "./lib/compare/verifyExport.js
 import { costFromUsage } from "./lib/cost/costFromUsage.js";
 import { readPriceTable } from "./lib/cost/readPriceTable.js";
 import { datasetItemBody } from "./lib/datasets/datasetItemBody.js";
+import { DATASET_SUFFIX_ENV } from "./lib/datasets/datasetSuffixEnv.js";
 import { readDatasetFiles } from "./lib/datasets/readDatasetFiles.js";
 import { serverDatasetName } from "./lib/datasets/serverDatasetName.js";
 import { isNotFound } from "./lib/http/isNotFound.js";
@@ -21,9 +22,10 @@ import { flush } from "./lib/langfuse/otel.js";
 import { generation } from "./lib/observe/generation.js";
 import { runScript } from "./lib/observe/runScript.js";
 import type { StepResult } from "./lib/observe/StepResult.js";
+import { PromptLabel } from "./lib/prompts/PromptLabel.js";
 
 const PROMPT = "shot-direction";
-const LABEL = "staging";
+const LABEL = PromptLabel.Staging;
 const DATASET = "shot-scenes";
 const ESTIMATE_OUTPUT_TOKENS = 1500;
 
@@ -57,9 +59,9 @@ runScript(async () => {
   const table = readPriceTable();
   const { mode, models } = parseCompareArgs(process.argv.slice(2), table.map((modelEntry) => modelEntry.id));
   const settings = MODE_SETTINGS[mode];
-  const suffix = process.env.LF_DATASET_SUFFIX;
+  const suffix = process.env[DATASET_SUFFIX_ENV];
   if (settings.requiresSuffix && suffix === undefined) {
-    throw new Error(`${CompareFlag.Mock} needs LF_DATASET_SUFFIX (e.g. -test), so mock runs never land on the real dataset`);
+    throw new Error(`${CompareFlag.Mock} needs ${DATASET_SUFFIX_ENV} (e.g. -test), so mock runs never land on the real dataset`);
   }
 
   // The dataset in Langfuse must match the YAML file exactly (active items only).
@@ -95,7 +97,7 @@ runScript(async () => {
   console.log(`  total: $${estimate.total.toFixed(4)}${excluded}`);
   const loadModel = settings.loadModel;
   if (!loadModel) {
-    console.log(`dry run: no model call, nothing written. Use ${CompareFlag.Mock} (with LF_DATASET_SUFFIX) or ${CompareFlag.Run}.`);
+    console.log(`dry run: no model call, nothing written. Use ${CompareFlag.Mock} (with ${DATASET_SUFFIX_ENV}) or ${CompareFlag.Run}.`);
     return;
   }
   // Tracing must be on before the first call; this probe span is never ended, so never sent.

@@ -1,6 +1,7 @@
 import { langfuse } from "../langfuse/langfuse.js";
+import { PromptLabel } from "./PromptLabel.js";
 
-const LABEL = process.env.LF_PROMPT_LABEL ?? "staging";
+const LABEL = process.env.LF_PROMPT_LABEL ?? PromptLabel.Staging;
 
 /**
  * Fetch a fixed prompt from Langfuse and fill in its variables.
