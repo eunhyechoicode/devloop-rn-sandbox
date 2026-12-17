@@ -16,18 +16,18 @@ function table(yaml: string): string {
 test("the committed table lists the four compared models", () => {
   const models = readPriceTable();
   assert.deepEqual(
-    models.map((m) => m.id),
+    models.map((modelEntry) => modelEntry.id),
     ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-pro-latest", "gemini-4-hydrogen"],
   );
-  for (const m of models) assert.ok(m.role, `${m.id} has a role note`);
+  for (const modelEntry of models) assert.ok(modelEntry.role, `${modelEntry.id} has a role note`);
   assert.deepEqual(models[0].price, { inputUsdPer1M: 0.75, outputUsdPer1M: 3.75, checked: "2026-12-17" });
   assert.equal(models[2].price, undefined, "gemini-pro-latest has no price");
 });
 
 test("a model without price is read without one", () => {
-  const [m] = readPriceTable(table("models:\n  - id: a\n    role: test\n"));
-  assert.deepEqual(m, { id: "a", role: "test" });
-  assert.equal("price" in m, false);
+  const [modelEntry] = readPriceTable(table("models:\n  - id: a\n    role: test\n"));
+  assert.deepEqual(modelEntry, { id: "a", role: "test" });
+  assert.equal("price" in modelEntry, false);
 });
 
 test("prices are read as numbers with the checked date", () => {

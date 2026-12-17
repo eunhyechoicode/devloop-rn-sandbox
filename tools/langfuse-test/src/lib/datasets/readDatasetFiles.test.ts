@@ -7,10 +7,10 @@ import { datasetItemBody } from "./datasetItemBody.js";
 import { readDatasetFiles } from "./readDatasetFiles.js";
 
 const root = mkdtempSync(join(tmpdir(), "datasets-"));
-let n = 0;
+let folderNumber = 0;
 /** A folder holding one dataset file with the given YAML. */
 function folder(yaml: string): string {
-  const dir = join(root, String(n++));
+  const dir = join(root, String(folderNumber++));
   mkdirSync(dir);
   writeFileSync(join(dir, "d.yaml"), yaml);
   return dir;
@@ -20,22 +20,22 @@ const item = (extra = "") =>
 const file = (items: string, head = "name: t\ndescription: d\n") => `${head}items:\n${items}`;
 
 test("the committed shot-scenes file has three scenes with constraints", () => {
-  const [d] = readDatasetFiles();
-  assert.equal(d.name, "shot-scenes");
-  assert.deepEqual(d.items.map((i) => i.id), ["sh012", "sh021", "sh034"]);
+  const [dataset] = readDatasetFiles();
+  assert.equal(dataset.name, "shot-scenes");
+  assert.deepEqual(dataset.items.map((datasetItem) => datasetItem.id), ["sh012", "sh021", "sh034"]);
   assert.equal(
-    d.items[0].scene,
+    dataset.items[0].scene,
     "An alley just after the rain. A figure holding a red umbrella stops in front of a puddle.",
   );
-  for (const i of d.items) {
-    assert.ok(i.constraints.colour && i.constraints.action, i.id);
-    assert.equal(i.constraints.camera_moves, 1);
+  for (const datasetItem of dataset.items) {
+    assert.ok(datasetItem.constraints.colour && datasetItem.constraints.action, datasetItem.id);
+    assert.equal(datasetItem.constraints.camera_moves, 1);
   }
 });
 
 test("a valid file is read with typed fields", () => {
-  const [d] = readDatasetFiles(folder(file(item())));
-  assert.deepEqual(d, {
+  const [dataset] = readDatasetFiles(folder(file(item())));
+  assert.deepEqual(dataset, {
     name: "t",
     description: "d",
     items: [{ id: "a1", scene: "A scene.", constraints: { colour: "red", action: "stops", camera_moves: 1 } }],
@@ -43,7 +43,7 @@ test("a valid file is read with typed fields", () => {
 });
 
 test("bad files are rejected with the exact message", () => {
-  const c = (body: string) => file(`  - id: a1\n    scene: s\n    constraints: { ${body} }\n`);
+  const withConstraints = (body: string) => file(`  - id: a1\n    scene: s\n    constraints: { ${body} }\n`);
   const bad: [string, string][] = [
     [file(item(), "name: Bad Name\ndescription: d\n"), "name must be lowercase letters, digits and dashes"],
     ["", "name must be lowercase letters, digits and dashes"],
@@ -55,10 +55,10 @@ test("bad files are rejected with the exact message", () => {
     [file("  - id: a1\n    scene: ' s'\n    constraints: { colour: red, action: a, camera_moves: 1 }\n"), "items[0].scene must be a non-empty string without outer spaces"],
     [file("  - id: a1\n    scene: s\n"), "items[0].constraints is missing"],
     [file(item() + "  - id: b1\n    scene: s\n"), "items[1].constraints is missing"],
-    [c("colour: '', action: a, camera_moves: 1"), "items[0].constraints.colour must be a non-empty string without outer spaces"],
-    [c("colour: red, camera_moves: 1"), "items[0].constraints.action must be a non-empty string without outer spaces"],
-    [c("colour: red, action: a, camera_moves: 0"), "items[0].constraints.camera_moves must be a whole number >= 1"],
-    [c("colour: red, action: a, camera_moves: 1.5"), "items[0].constraints.camera_moves must be a whole number >= 1"],
+    [withConstraints("colour: '', action: a, camera_moves: 1"), "items[0].constraints.colour must be a non-empty string without outer spaces"],
+    [withConstraints("colour: red, camera_moves: 1"), "items[0].constraints.action must be a non-empty string without outer spaces"],
+    [withConstraints("colour: red, action: a, camera_moves: 0"), "items[0].constraints.camera_moves must be a whole number >= 1"],
+    [withConstraints("colour: red, action: a, camera_moves: 1.5"), "items[0].constraints.camera_moves must be a whole number >= 1"],
     // camera_moves is checked before scene and colour, so it is named first.
     [file("  - id: a1\n    constraints: { camera_moves: 0 }\n"), "items[0].constraints.camera_moves must be a whole number >= 1"],
     // items are checked before description.
@@ -74,9 +74,9 @@ test("two files with the same dataset name are refused, naming both files", () =
 });
 
 test("the server item id starts with the dataset name, so test and real datasets never share items", () => {
-  const [d] = readDatasetFiles(folder(file(item())));
-  const real = datasetItemBody("shot-scenes", d.items[0]);
-  const test = datasetItemBody("shot-scenes-test", d.items[0]);
+  const [dataset] = readDatasetFiles(folder(file(item())));
+  const real = datasetItemBody("shot-scenes", dataset.items[0]);
+  const test = datasetItemBody("shot-scenes-test", dataset.items[0]);
   assert.equal(real.id, "shot-scenes.a1");
   assert.equal(test.id, "shot-scenes-test.a1");
   assert.deepEqual(real.input, { scene: "A scene." });

@@ -37,12 +37,12 @@ test("run stamps carry the UTC time, so two runs on one day differ", () => {
 
 test("estimate: priced models summed, an unpriced model listed apart and never counted as 0", () => {
   const price = { inputUsdPer1M: 1, outputUsdPer1M: 10, checked: "2026-12-17" };
-  const e = estimateCost([{ id: "p", price }, { id: "u" }], ["x".repeat(400), "y".repeat(400)], 1000);
+  const estimate = estimateCost([{ id: "p", price }, { id: "u" }], ["x".repeat(400), "y".repeat(400)], 1000);
   // input 2 x 100 tokens = 200 -> $0.0002; output 2 x 1000 = 2000 -> $0.02
-  assert.ok(Math.abs((e.perModel[0].usd ?? 0) - 0.0202) < 1e-12);
-  assert.equal(e.perModel[1].usd, undefined);
-  assert.deepEqual(e.excluded, ["u"]);
-  assert.ok(Math.abs(e.total - 0.0202) < 1e-12);
+  assert.ok(Math.abs((estimate.perModel[0].usd ?? 0) - 0.0202) < 1e-12);
+  assert.equal(estimate.perModel[1].usd, undefined);
+  assert.deepEqual(estimate.excluded, ["u"]);
+  assert.ok(Math.abs(estimate.total - 0.0202) < 1e-12);
 });
 
 test("summary: n/a for no cost, partial for half a cost, totals per model with failures", () => {
@@ -84,11 +84,11 @@ test("failure accounting: failed calls, skipped items and a skipped model are na
     last: { returned: planned, failedCalls: [] },
   };
   const ran: string[] = [];
-  const failed = await runEachModel(Object.keys(runs), async (m) => {
-    ran.push(m);
-    const r = runs[m];
-    if (r instanceof Error) throw r;
-    return { planned, ...r };
+  const failed = await runEachModel(Object.keys(runs), async (model) => {
+    ran.push(model);
+    const modelRun = runs[model];
+    if (modelRun instanceof Error) throw modelRun;
+    return { planned, ...modelRun };
   });
   assert.deepEqual(ran, Object.keys(runs));
   assert.deepEqual(failed, ["callFails", "itemSkipped", "wholeModelSkipped", "throws"]);
@@ -113,17 +113,17 @@ test("export check: every pair needs its item span and a generation of its model
 });
 
 test("gemini responses: usage is kept, also when there is no text or only thinking", () => {
-  const u = { promptTokenCount: 100, candidatesTokenCount: 20, thoughtsTokenCount: 30 };
-  assert.deepEqual(geminiTextResult({ text: " hi ", usageMetadata: u }, "m").usage, { input: 100, output: 50 });
+  const usageMetadata = { promptTokenCount: 100, candidatesTokenCount: 20, thoughtsTokenCount: 30 };
+  assert.deepEqual(geminiTextResult({ text: " hi ", usageMetadata: usageMetadata }, "m").usage, { input: 100, output: 50 });
   const noText: [object, Record<string, number>][] = [
-    [{ text: "", usageMetadata: u }, { input: 100, output: 50 }],
+    [{ text: "", usageMetadata: usageMetadata }, { input: 100, output: 50 }],
     [{ usageMetadata: { promptTokenCount: 100, thoughtsTokenCount: 30 } }, { input: 100, output: 30 }],
     [{ text: "  " }, {}],
   ];
   for (const [res, usage] of noText) {
-    assert.throws(() => geminiTextResult(res, "m"), (e: { message: string; usage: unknown }) => {
-      assert.equal(e.message, "No text in response");
-      assert.deepEqual(e.usage, usage);
+    assert.throws(() => geminiTextResult(res, "m"), (error: { message: string; usage: unknown }) => {
+      assert.equal(error.message, "No text in response");
+      assert.deepEqual(error.usage, usage);
       return true;
     });
   }
