@@ -14,6 +14,7 @@ import { readPriceTable } from "./lib/cost/readPriceTable.js";
 import { datasetItemBody } from "./lib/datasets/datasetItemBody.js";
 import { readDatasetFiles } from "./lib/datasets/readDatasetFiles.js";
 import { serverDatasetName } from "./lib/datasets/serverDatasetName.js";
+import { isNotFound } from "./lib/http/isNotFound.js";
 import { stableJson } from "./lib/json/stableJson.js";
 import { langfuse } from "./lib/langfuse/langfuse.js";
 import { flush } from "./lib/langfuse/otel.js";
@@ -45,7 +46,7 @@ runScript(async () => {
   if (!file) throw new Error(`datasets/ has no ${DATASET} file`);
   const datasetName = serverDatasetName(DATASET, suffix, files.map((f) => f.name));
   const dataset = await langfuse.dataset.get(datasetName).catch((e) => {
-    if ((e as { statusCode?: number }).statusCode === 404) return undefined;
+    if (isNotFound(e)) return undefined;
     throw e;
   });
   const key = (i: { id: string; input?: unknown; expectedOutput?: unknown; metadata?: unknown }) =>
