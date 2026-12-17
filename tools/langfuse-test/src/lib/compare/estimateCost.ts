@@ -1,8 +1,9 @@
 import { costFromUsage } from "../cost/costFromUsage.js";
 import type { ModelPrice } from "../cost/readPriceTable.js";
 
-/** Rough input tokens of a prompt: one token per 4 characters. */
 export const CHARACTERS_PER_TOKEN = 4;
+
+/** Rough input tokens of a prompt: one token per 4 characters. */
 export const inputTokens = (text: string) => Math.ceil(text.length / CHARACTERS_PER_TOKEN);
 
 /**
