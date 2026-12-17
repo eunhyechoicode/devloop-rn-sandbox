@@ -1,0 +1,29 @@
+{
+  "name": "langfuse-test",
+  "private": true,
+  "type": "module",
+  "description": "Minimal Langfuse + Gemini tracing tests (see README.md)",
+  "scripts": {
+    "smoke": "tsx src/smoke.ts",
+    "sync-prompts": "tsx src/sync-prompts.ts",
+    "gemini-text": "tsx src/gemini-text.ts",
+    "gemini-video": "tsx src/gemini-video.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@google/genai": "^3.11.1",
+    "@langfuse/client": "^6.2.0",
+    "@langfuse/otel": "^6.2.0",
+    "@langfuse/tracing": "^6.2.0",
+    "@opentelemetry/sdk-node": ">=0.202.0 <0.300.0",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
+  }
+}

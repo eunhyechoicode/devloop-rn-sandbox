@@ -39,3 +39,12 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Langfuse (local)
+# Written by infra/langfuse/*.sh when --dir is infra/langfuse, and by tools/langfuse-test.
+# Covers every state of an install (partial clone, .env.tmp), so no secrets file can be added.
+infra/langfuse/lf-local/
+infra/langfuse/lf-local.partial/
+.env
+infra/langfuse/.env.tmp
+tools/langfuse-test/outputs/
