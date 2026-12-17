@@ -20,17 +20,17 @@ export function costText(cost?: Record<string, number>): string {
 /** One line per call, then one total line per model. */
 export function summaryTable(rows: CallRow[]): string[] {
   const lines = ["model | scene | sec | in | out | cost | output"];
-  for (const r of rows) {
-    const out = r.error ? `ERROR ${r.error}` : (r.text ?? "").replace(/\s+/g, " ").slice(0, 50);
-    lines.push([r.model, r.scene, (r.ms / 1000).toFixed(1), r.usage?.input ?? "n/a", r.usage?.output ?? "n/a", costText(r.cost), out].join(" | "));
+  for (const row of rows) {
+    const out = row.error ? `ERROR ${row.error}` : (row.text ?? "").replace(/\s+/g, " ").slice(0, 50);
+    lines.push([row.model, row.scene, (row.ms / 1000).toFixed(1), row.usage?.input ?? "n/a", row.usage?.output ?? "n/a", costText(row.cost), out].join(" | "));
   }
-  for (const model of [...new Set(rows.map((r) => r.model))]) {
-    const mine = rows.filter((r) => r.model === model);
-    const sum = (key: "input" | "output") => mine.reduce((n, r) => n + (r.usage?.[key] ?? 0), 0);
+  for (const model of [...new Set(rows.map((row) => row.model))]) {
+    const mine = rows.filter((row) => row.model === model);
+    const sum = (key: "input" | "output") => mine.reduce((tokens, row) => tokens + (row.usage?.[key] ?? 0), 0);
     const total = mine.reduce((runningTotal, row) => runningTotal + (row.cost ? costSum(row.cost) : 0), 0);
-    const exact = mine.every((r) => r.cost?.total !== undefined);
-    const cost = mine.every((r) => !r.cost) ? "n/a" : `$${total.toFixed(6)}${exact ? "" : " (partial)"}`;
-    lines.push(`TOTAL ${model} | ${mine.length} calls, ${mine.filter((r) => r.error).length} failed | in ${sum("input")} | out ${sum("output")} | ${cost}`);
+    const exact = mine.every((row) => row.cost?.total !== undefined);
+    const cost = mine.every((row) => !row.cost) ? "n/a" : `$${total.toFixed(6)}${exact ? "" : " (partial)"}`;
+    lines.push(`TOTAL ${model} | ${mine.length} calls, ${mine.filter((row) => row.error).length} failed | in ${sum("input")} | out ${sum("output")} | ${cost}`);
   }
   return lines;
 }

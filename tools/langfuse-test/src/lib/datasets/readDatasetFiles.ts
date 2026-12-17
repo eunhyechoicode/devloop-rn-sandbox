@@ -18,35 +18,35 @@ export function readDatasetFiles(dir = DATASET_DIR): DatasetFile[] {
     .filter((file) => /\.ya?ml$/.test(file))
     .sort()
     .map((file) => {
-      const d = parse(readFileSync(join(dir, file), "utf8")) as Record<string, unknown> | null;
+      const dataset = parse(readFileSync(join(dir, file), "utf8")) as Record<string, unknown> | null;
       const fail = (msg: string): never => {
         throw new Error(`${file}: ${msg}`);
       };
-      const text = (v: unknown, where: string) =>
-        typeof v === "string" && v.trim() === v && v !== "" ? v : fail(`${where} must be a non-empty string without outer spaces`);
-      if (!d || typeof d.name !== "string" || !NAME.test(d.name)) fail("name must be lowercase letters, digits and dashes");
-      const other = fileOf.get(d!.name as string);
-      if (other) fail(`dataset name ${d!.name} is also used by ${other}`);
-      fileOf.set(d!.name as string, file);
-      if (!Array.isArray(d!.items) || d!.items.length === 0) fail("items must be a non-empty list");
+      const text = (value: unknown, where: string) =>
+        typeof value === "string" && value.trim() === value && value !== "" ? value : fail(`${where} must be a non-empty string without outer spaces`);
+      if (!dataset || typeof dataset.name !== "string" || !NAME.test(dataset.name)) fail("name must be lowercase letters, digits and dashes");
+      const other = fileOf.get(dataset!.name as string);
+      if (other) fail(`dataset name ${dataset!.name} is also used by ${other}`);
+      fileOf.set(dataset!.name as string, file);
+      if (!Array.isArray(dataset!.items) || dataset!.items.length === 0) fail("items must be a non-empty list");
       const seen = new Set<string>();
-      const items = (d!.items as Record<string, unknown>[]).map((raw, i) => {
-        const where = `items[${i}]`;
+      const items = (dataset!.items as Record<string, unknown>[]).map((raw, index) => {
+        const where = `items[${index}]`;
         const id = typeof raw?.id === "string" && NAME.test(raw.id) ? raw.id : fail(`${where}.id must be lowercase letters, digits and dashes`);
         if (seen.has(id)) fail(`duplicate item id ${id}`);
         seen.add(id);
-        const c = (raw.constraints ?? fail(`${where}.constraints is missing`)) as Record<string, unknown>;
-        if (!Number.isInteger(c.camera_moves) || (c.camera_moves as number) < 1) fail(`${where}.constraints.camera_moves must be a whole number >= 1`);
+        const constraints = (raw.constraints ?? fail(`${where}.constraints is missing`)) as Record<string, unknown>;
+        if (!Number.isInteger(constraints.camera_moves) || (constraints.camera_moves as number) < 1) fail(`${where}.constraints.camera_moves must be a whole number >= 1`);
         return {
           id,
           scene: text(raw.scene, `${where}.scene`),
           constraints: {
-            colour: text(c.colour, `${where}.constraints.colour`),
-            action: text(c.action, `${where}.constraints.action`),
-            camera_moves: c.camera_moves as number,
+            colour: text(constraints.colour, `${where}.constraints.colour`),
+            action: text(constraints.action, `${where}.constraints.action`),
+            camera_moves: constraints.camera_moves as number,
           },
         };
       });
-      return { name: d!.name as string, description: text(d!.description, "description"), items };
+      return { name: dataset!.name as string, description: text(dataset!.description, "description"), items };
     });
 }

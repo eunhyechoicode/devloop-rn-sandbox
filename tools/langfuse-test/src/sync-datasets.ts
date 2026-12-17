@@ -8,13 +8,13 @@ import { stableJson } from "./lib/json/stableJson.js";
 import { langfuse } from "./lib/langfuse/langfuse.js";
 import { runScript } from "./lib/observe/runScript.js";
 
-const fields = (i: { input?: unknown; expectedOutput?: unknown; metadata?: unknown; status?: string }) =>
-  stableJson([i.input, i.expectedOutput, i.metadata, i.status ?? "ACTIVE"]);
+const fields = (item: { input?: unknown; expectedOutput?: unknown; metadata?: unknown; status?: string }) =>
+  stableJson([item.input, item.expectedOutput, item.metadata, item.status ?? "ACTIVE"]);
 
 runScript(async () => {
   // Every name and item id is checked before the first network call.
   const files = readDatasetFiles();
-  const sources = files.map((f) => f.name);
+  const sources = files.map((file) => file.name);
   const plans = files.map((file) => {
     const name = serverDatasetName(file.name, process.env.LF_DATASET_SUFFIX, sources);
     return { file, name, bodies: file.items.map((item) => datasetItemBody(name, item)) };
@@ -27,7 +27,7 @@ runScript(async () => {
       await langfuse.api.datasets.create({ name, description: file.description });
       changes.push(found ? "description updated" : "dataset created");
     }
-    const remote = new Map((found?.items ?? []).map((i) => [i.id, i]));
+    const remote = new Map((found?.items ?? []).map((item) => [item.id, item]));
     for (const body of bodies) {
       const old = remote.get(body.id);
       remote.delete(body.id);

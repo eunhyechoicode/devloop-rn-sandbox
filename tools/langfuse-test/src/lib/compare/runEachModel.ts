@@ -9,11 +9,11 @@ export async function runEachModel(models: string[], runOne: (model: string) => 
   const failed: string[] = [];
   for (const model of models) {
     try {
-      const r = await runOne(model);
-      const missing = r.planned.filter((id) => !r.returned.includes(id) && !r.failedCalls.includes(id));
+      const modelRun = await runOne(model);
+      const missing = modelRun.planned.filter((id) => !modelRun.returned.includes(id) && !modelRun.failedCalls.includes(id));
       if (missing.length) console.error(`${model}: ${missing.length} items missing a result: ${missing.join(", ")}`);
-      if (r.failedCalls.length) console.error(`${model}: ${r.failedCalls.length} calls failed: ${r.failedCalls.join(", ")}`);
-      if (missing.length || r.failedCalls.length) failed.push(model);
+      if (modelRun.failedCalls.length) console.error(`${model}: ${modelRun.failedCalls.length} calls failed: ${modelRun.failedCalls.join(", ")}`);
+      if (missing.length || modelRun.failedCalls.length) failed.push(model);
     } catch (error) {
       console.error(`${model}: ${error instanceof Error ? error.message : error}`);
       failed.push(model);
