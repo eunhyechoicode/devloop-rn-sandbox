@@ -13,6 +13,7 @@ const NAME = /^[a-z0-9][a-z0-9-]*$/;
 
 /** Read and check every datasets/*.yaml. Git is the source of truth for these datasets. */
 export function readDatasetFiles(dir = DATASET_DIR): DatasetFile[] {
+  const fileOf = new Map<string, string>();
   return readdirSync(dir)
     .filter((file) => /\.ya?ml$/.test(file))
     .sort()
@@ -24,6 +25,9 @@ export function readDatasetFiles(dir = DATASET_DIR): DatasetFile[] {
       const text = (v: unknown, where: string) =>
         typeof v === "string" && v.trim() === v && v !== "" ? v : fail(`${where} must be a non-empty string without outer spaces`);
       if (!d || typeof d.name !== "string" || !NAME.test(d.name)) fail("name must be lowercase letters, digits and dashes");
+      const other = fileOf.get(d!.name as string);
+      if (other) fail(`dataset name ${d!.name} is also used by ${other}`);
+      fileOf.set(d!.name as string, file);
       if (!Array.isArray(d!.items) || d!.items.length === 0) fail("items must be a non-empty list");
       const seen = new Set<string>();
       const items = (d!.items as Record<string, unknown>[]).map((raw, i) => {

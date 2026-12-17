@@ -5,8 +5,10 @@ import type { DatasetItemFile } from "./readDatasetFiles.js";
  * the dataset name: a test dataset never takes over the real dataset's items.
  */
 export function datasetItemBody(datasetName: string, item: DatasetItemFile) {
+  const id = `${datasetName}.${item.id}`;
+  if (id.length > 255) throw new Error(`Item id ${id.slice(0, 40)}... is longer than the 255 characters Langfuse allows`);
   return {
-    id: `${datasetName}.${item.id}`,
+    id,
     input: { scene: item.scene },
     expectedOutput: { constraints: item.constraints },
     metadata: { shot_id: item.id },

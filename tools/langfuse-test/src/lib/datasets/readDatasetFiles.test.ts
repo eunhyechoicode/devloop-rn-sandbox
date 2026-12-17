@@ -59,6 +59,12 @@ test("bad files are rejected", () => {
   for (const [yaml, error] of bad) assert.throws(() => readDatasetFiles(folder(yaml)), error, yaml);
 });
 
+test("two files with the same dataset name are refused, naming both files", () => {
+  const dir = folder(file(item()));
+  writeFileSync(join(dir, "e.yaml"), file(item().replace("a1", "b1")));
+  assert.throws(() => readDatasetFiles(dir), /e\.yaml: dataset name t is also used by d\.yaml/);
+});
+
 test("the server item id starts with the dataset name, so test and real datasets never share items", () => {
   const [d] = readDatasetFiles(folder(file(item())));
   const real = datasetItemBody("shot-scenes", d.items[0]);

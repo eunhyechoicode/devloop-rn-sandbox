@@ -1,5 +1,5 @@
 // Push datasets/*.yaml to Langfuse: create what is missing, update changed items, archive items
-// no longer in the file. LF_DATASET_SUFFIX (e.g. "-test") writes to a test dataset instead.
+// no longer in the file. LF_DATASET_SUFFIX (e.g. "-test", shell only) writes to test datasets.
 import { datasetItemBody } from "./lib/datasets/datasetItemBody.js";
 import { findDataset } from "./lib/datasets/findDataset.js";
 import { readDatasetFiles } from "./lib/datasets/readDatasetFiles.js";
@@ -12,23 +12,29 @@ const fields = (i: { input?: unknown; expectedOutput?: unknown; metadata?: unkno
   stableJson([i.input, i.expectedOutput, i.metadata, i.status ?? "ACTIVE"]);
 
 runScript(async () => {
-  for (const file of readDatasetFiles()) {
-    const name = serverDatasetName(file.name);
-    const found = await findDataset(name);
+  // Every name and item id is checked before the first network call.
+  const files = readDatasetFiles();
+  const sources = files.map((f) => f.name);
+  const plans = files.map((file) => {
+    const name = serverDatasetName(file.name, process.env.LF_DATASET_SUFFIX, sources);
+    return { file, name, bodies: file.items.map((item) => datasetItemBody(name, item)) };
+  });
+
+  for (const { file, name, bodies } of plans) {
+    const found = await findDataset(langfuse.api, name);
     const changes: string[] = [];
     if (!found || found.dataset.description !== file.description) {
       await langfuse.api.datasets.create({ name, description: file.description });
       changes.push(found ? "description updated" : "dataset created");
     }
     const remote = new Map((found?.items ?? []).map((i) => [i.id, i]));
-    for (const item of file.items) {
-      const body = datasetItemBody(name, item);
+    for (const body of bodies) {
       const old = remote.get(body.id);
       remote.delete(body.id);
       if (old && fields(old) === fields(body)) continue;
       await langfuse.api.datasetItems.create({ datasetName: name, ...body, status: "ACTIVE" });
       // The item list leaves archived items out, so a restored item also shows as "added".
-      changes.push(`${old ? "updated" : "added"} ${item.id}`);
+      changes.push(`${old ? "updated" : "added"} ${body.metadata.shot_id}`);
     }
     for (const old of remote.values()) {
       if (old.status === "ARCHIVED") continue;
