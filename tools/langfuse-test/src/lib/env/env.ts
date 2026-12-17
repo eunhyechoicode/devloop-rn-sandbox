@@ -14,7 +14,10 @@ if (!existsSync(ENV_FILE)) throw new Error(`Settings file not found: ${ENV_FILE}
 for (const key of Object.keys(process.env)) {
   if (key.startsWith("LANGFUSE_") || key.startsWith("GEMINI_")) delete process.env[key];
 }
-Object.assign(process.env, readEnvFile(ENV_FILE));
+const fileVars = readEnvFile(ENV_FILE);
+// The test-dataset switch is per run and comes only from the shell, so the file can never undo it.
+if ("LF_DATASET_SUFFIX" in fileVars) throw new Error(`LF_DATASET_SUFFIX must be set in the shell, not in ${ENV_FILE}`);
+Object.assign(process.env, fileVars);
 process.env.LANGFUSE_TRACING_ENVIRONMENT ||= "development";
 
 export const config = {

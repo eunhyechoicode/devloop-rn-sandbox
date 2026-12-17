@@ -1,0 +1,37 @@
+# Gemini text models compared by compare-models. Model IDs live here, not in code.
+#
+# Prices: USD per 1M tokens, Standard paid tier, from the official Gemini API pricing page
+# https://ai.google.dev/gemini-api/docs/pricing (text input; output includes thinking
+# tokens). `checked` is the date the page was read. A model without `price` gets no cost in
+# Langfuse (the field is left out, never 0).
+models:
+  - id: gemini-3.8-flash
+    role: baseline, the current default text model
+    price:
+      input_usd_per_1m: 0.75
+      output_usd_per_1m: 3.75
+      checked: "2026-12-17"
+      note: price through 2026-12-31; the page lists 1.50 input / 7.50 output from 2027-01-01
+
+  - id: gemini-3.5-flash-lite
+    role: low cost
+    price:
+      input_usd_per_1m: 0.30
+      output_usd_per_1m: 2.50
+      checked: "2026-12-17"
+
+  - id: gemini-pro-latest
+    role: high quality
+    # No price: this is an alias whose target model can change, and the pricing page lists
+    # no entry for it. Add a price once the page names it.
+
+  - id: gemini-4-hydrogen
+    role: >-
+      Gemini 4 generation; of the gemini-4 text models the key can use, the lowest priced
+      one on the pricing page, meant for everyday tasks. gemini-4-argon is left out: the
+      official models page marks it deprecated (from 2026-12-15 its requests are routed to
+      gemini-4-carbon at Carbon rates); carbon and neon cost more
+    price:
+      input_usd_per_1m: 1.50
+      output_usd_per_1m: 7.50
+      checked: "2026-12-17"

@@ -1,0 +1,27 @@
+# Scenes for compare-models. Edit here and run `npm run sync-datasets`; do not edit the
+# dataset in the Langfuse UI. Each item id is stable: a re-sync updates the item instead of
+# adding a new one. `scene` is the `{{scene}}` input of the shot-direction prompt;
+# `constraints` is what a later evaluator checks the generated shot against.
+name: shot-scenes
+description: Three scenes for comparing Gemini text models on the shot-direction prompt
+items:
+  - id: sh012
+    scene: An alley just after the rain. A figure holding a red umbrella stops in front of a puddle.
+    constraints:
+      colour: red
+      action: stops in front of a puddle
+      camera_moves: 1
+
+  - id: sh021
+    scene: A night market stall. A vendor in a yellow apron flips skewers over a charcoal grill.
+    constraints:
+      colour: yellow
+      action: flips skewers over a charcoal grill
+      camera_moves: 1
+
+  - id: sh034
+    scene: A quiet library at dawn. A child in a green coat pulls a book from the top shelf.
+    constraints:
+      colour: green
+      action: pulls a book from the top shelf
+      camera_moves: 1

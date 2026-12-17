@@ -1,0 +1,110 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { estimateCost } from "./estimateCost.js";
+import { parseCompareArgs } from "./parseCompareArgs.js";
+import { runEachModel } from "./runEachModel.js";
+import { runStamp } from "./runStamp.js";
+import { costText, summaryTable } from "./summaryTable.js";
+import { verifyExport } from "./verifyExport.js";
+import { geminiTextResult } from "../gemini/geminiTextResult.js";
+
+const known = ["a", "b", "c"];
+
+test("arguments: dry run by default, --mock or --run, a model subset, refusals", () => {
+  assert.deepEqual(parseCompareArgs([], known), { mode: "dry", models: known });
+  assert.deepEqual(parseCompareArgs(["--mock", "--models", "c,a"], known), { mode: "mock", models: ["c", "a"] });
+  assert.deepEqual(parseCompareArgs(["--run"], known), { mode: "run", models: known });
+  const refused: [string[], RegExp][] = [
+    [["--mock", "--run"], /only one of/],
+    [["--models", "a,x"], /Unknown or no models: x/],
+    [["--models"], /no models/],
+    [["--dry"], /Unknown argument --dry/],
+  ];
+  for (const [argv, error] of refused) assert.throws(() => parseCompareArgs(argv, known), error, argv.join(" "));
+});
+
+test("run stamps carry the UTC time, so two runs on one day differ", () => {
+  assert.equal(runStamp(new Date("2026-12-17T13:48:05.123Z")), "20261217T134805123Z");
+  assert.notEqual(runStamp(new Date("2026-12-17T13:48:05.123Z")), runStamp(new Date("2026-12-17T13:48:05.124Z")));
+});
+
+test("estimate: priced models summed, an unpriced model listed apart and never counted as 0", () => {
+  const price = { inputUsdPer1M: 1, outputUsdPer1M: 10, checked: "2026-12-17" };
+  const e = estimateCost([{ id: "p", price }, { id: "u" }], ["x".repeat(400), "y".repeat(400)], 1000);
+  // input 2 x 100 tokens = 200 -> $0.0002; output 2 x 1000 = 2000 -> $0.02
+  assert.ok(Math.abs((e.perModel[0].usd ?? 0) - 0.0202) < 1e-12);
+  assert.equal(e.perModel[1].usd, undefined);
+  assert.deepEqual(e.excluded, ["u"]);
+  assert.ok(Math.abs(e.total - 0.0202) < 1e-12);
+});
+
+test("summary: n/a for no cost, partial for half a cost, totals per model with failures", () => {
+  assert.equal(costText(undefined), "n/a");
+  assert.equal(costText({ input: 0.001, output: 0.002, total: 0.003 }), "$0.003000");
+  assert.equal(costText({ output: 0.002 }), "$0.002000 (partial)");
+  const lines = summaryTable([
+    { model: "p", scene: "s1", ms: 1500, usage: { input: 10, output: 20 }, cost: { input: 1, output: 2, total: 3 }, text: "ok text" },
+    { model: "p", scene: "s2", ms: 500, error: "boom" },
+    { model: "u", scene: "s1", ms: 1000, usage: { input: 10, output: 20 }, text: "x" },
+  ]);
+  assert.equal(lines[1], "p | s1 | 1.5 | 10 | 20 | $3.000000 | ok text");
+  assert.equal(lines[2], "p | s2 | 0.5 | n/a | n/a | n/a | ERROR boom");
+  assert.equal(lines[4], "TOTAL p | 2 calls, 1 failed | in 10 | out 20 | $3.000000 (partial)");
+  assert.equal(lines[5], "TOTAL u | 1 calls, 0 failed | in 10 | out 20 | n/a");
+});
+
+test("failure accounting: failed calls, skipped items and a skipped model are named, the rest still run", async () => {
+  const planned = ["i1", "i2", "i3"];
+  const runs: Record<string, { returned: string[]; failedCalls: string[] } | Error> = {
+    ok: { returned: planned, failedCalls: [] },
+    callFails: { returned: ["i1", "i3"], failedCalls: ["i2"] },
+    itemSkipped: { returned: ["i1", "i2"], failedCalls: [] },
+    wholeModelSkipped: { returned: [], failedCalls: [] },
+    throws: new Error("whole run failed"),
+    last: { returned: planned, failedCalls: [] },
+  };
+  const ran: string[] = [];
+  const failed = await runEachModel(Object.keys(runs), async (m) => {
+    ran.push(m);
+    const r = runs[m];
+    if (r instanceof Error) throw r;
+    return { planned, ...r };
+  });
+  assert.deepEqual(ran, Object.keys(runs));
+  assert.deepEqual(failed, ["callFails", "itemSkipped", "wholeModelSkipped", "throws"]);
+});
+
+test("export check: every pair needs its item span and a generation of its model under it", async () => {
+  const meta = (item: string) => ({ experiment_run_name: "r-a", dataset_item_id: item });
+  const item = (id: string, itemId: string, traceId = "t1") => ({ id, traceId, type: "SPAN", name: "experiment-item-run", metadata: meta(itemId) });
+  const gen = (parent: string, traceId = "t1", model = "a") => ({ id: `g-${parent}`, traceId, type: "GENERATION", name: "g", parentObservationId: parent, model });
+  const planned = [{ model: "a", runName: "r-a", itemId: "i1" }];
+  const cases: [string, object[], string[]][] = [
+    ["all present", [item("s1", "i1"), gen("s1")], []],
+    ["item span missing", [gen("s1")], ["a i1: no matching item span"]],
+    ["generation missing", [item("s1", "i1")], ["a i1: no generation under its item span"]],
+    ["wrong parent", [item("s1", "i1"), gen("other")], ["a i1: no generation under its item span"]],
+    ["other trace", [item("s1", "i1"), gen("s1", "t2")], ["a i1: no generation under its item span"]],
+    ["other model", [item("s1", "i1"), gen("s1", "t1", "b")], ["a i1: no generation under its item span"]],
+  ];
+  for (const [name, obs, missing] of cases) assert.deepEqual(await verifyExport(async () => obs as never, planned, 2, 1), missing, name);
+  let calls = 0; // late arrival is waited for
+  assert.deepEqual(await verifyExport(async () => (calls++ ? [item("s1", "i1"), gen("s1")] : []) as never, planned, 3, 1), []);
+});
+
+test("gemini responses: usage is kept, also when there is no text or only thinking", () => {
+  const u = { promptTokenCount: 100, candidatesTokenCount: 20, thoughtsTokenCount: 30 };
+  assert.deepEqual(geminiTextResult({ text: " hi ", usageMetadata: u }, "m").usage, { input: 100, output: 50 });
+  const noText: [object, Record<string, number>][] = [
+    [{ text: "", usageMetadata: u }, { input: 100, output: 50 }],
+    [{ usageMetadata: { promptTokenCount: 100, thoughtsTokenCount: 30 } }, { input: 100, output: 30 }],
+    [{ text: "  " }, {}],
+  ];
+  for (const [res, usage] of noText) {
+    assert.throws(() => geminiTextResult(res, "m"), (e: { message: string; usage: unknown }) => {
+      assert.equal(e.message, "No text in response");
+      assert.deepEqual(e.usage, usage);
+      return true;
+    });
+  }
+});
