@@ -32,7 +32,8 @@ export async function runStep<T>(
   const step: StepContext = { name, observation, price, started };
   let outcome: StepOutcome<T>;
   try {
-    outcome = recordSuccess(step, attrs.metadata, await call());
+    const stepResult = await call();
+    outcome = recordSuccess(step, attrs.metadata, stepResult);
   } catch (error) {
     outcome = recordError(step, error);
   } finally {

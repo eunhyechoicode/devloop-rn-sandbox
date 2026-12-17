@@ -26,11 +26,12 @@ type RemoteItem = NonNullable<Found>["items"][number];
 runScript(async () => {
   for (const plan of planSync()) {
     const found = await findDataset(langfuse.api, plan.name);
-    const changes = await syncDescription(plan, found);
+    let changes = await syncDescription(plan, found);
     // Items no longer in the file stay in `remote` after the add-or-update pass.
     const remote = new Map((found?.items ?? []).map((item) => [item.id, item]));
-    changes.push(...(await addOrUpdateItems(plan, remote)));
-    changes.push(...(await archiveRemovedItems(plan.name, remote)));
+    // concat, not push(...list): a spread of a very large list throws RangeError.
+    changes = changes.concat(await addOrUpdateItems(plan, remote));
+    changes = changes.concat(await archiveRemovedItems(plan.name, remote));
     console.log(`${plan.name}: ${changes.length ? changes.join(", ") : "no change"} (${plan.file.items.length} items in file)`);
   }
 });
