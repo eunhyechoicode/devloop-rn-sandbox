@@ -113,5 +113,11 @@ These always use `manta`'s `~/langfuse` and the default release; the folder and 
 options are not available through sudo.
 
 The copies must stay root-owned and not writable by `swe3`; otherwise `swe3` could change them
-and run anything as `manta`. The same holds for `/usr/local/bin`, which is in the scripts'
-`PATH`. After changing the scripts here, `manta` copies them again.
+and run anything as `manta`. The same holds for every folder on the path to them
+(`/`, `/usr`, `/usr/local`, `/usr/local/libexec`, `/usr/local/libexec/langfuse`): a folder
+`swe3` can write lets it rename the copy away and put its own file in its place. It also
+holds for `docker` and everything else the scripts run from their `PATH`: `/usr/local/bin`,
+the folders above it, and, because Docker Desktop installs `/usr/local/bin/docker` as a
+symlink, the symlink's target and every folder on the way to it (check with
+`ls -ld` on each folder and `readlink -f /usr/local/bin/docker`). After changing the scripts
+here, `manta` copies them again.

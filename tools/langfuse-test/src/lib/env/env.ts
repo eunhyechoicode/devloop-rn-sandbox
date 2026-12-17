@@ -1,5 +1,7 @@
 // Settings come from one dedicated file and win over the shell.
-// swe3's login shell exports LANGFUSE_* for another (older) Langfuse server; those are dropped.
+// swe3's login shell exports LANGFUSE_* for another (older) Langfuse server, and a shell
+// GEMINI_API_KEY must not pay for these calls: both prefixes are dropped, so LANGFUSE_* and
+// GEMINI_* (key, models, video settings) come only from the settings file.
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +12,7 @@ const ENV_FILE =
 if (!existsSync(ENV_FILE)) throw new Error(`Settings file not found: ${ENV_FILE}`);
 
 for (const key of Object.keys(process.env)) {
-  if (key.startsWith("LANGFUSE_")) delete process.env[key];
+  if (key.startsWith("LANGFUSE_") || key.startsWith("GEMINI_")) delete process.env[key];
 }
 Object.assign(process.env, readEnvFile(ENV_FILE));
 process.env.LANGFUSE_TRACING_ENVIRONMENT ||= "development";

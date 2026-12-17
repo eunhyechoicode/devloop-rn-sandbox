@@ -165,14 +165,42 @@ sed -e 's/- 3000:3000/- 127.0.0.1:3000:3000/' \
 grep -q '127.0.0.1:3000:3000' compose.local.yml
 grep -q '127.0.0.1:9090:9000' compose.local.yml
 
-# Every published port must end up on 127.0.0.1.
-"${COMPOSE[@]}" config --quiet
-published=$("${COMPOSE[@]}" config | grep -c 'published:' || true)
-local_only=$("${COMPOSE[@]}" config | grep -c 'host_ip: 127.0.0.1' || true)
-if [ "$published" != "$local_only" ]; then
-  echo "ERROR: $published published ports, only $local_only bound to 127.0.0.1" >&2
-  "${COMPOSE[@]}" config | grep -B2 -A3 'published:' | grep -vE 'PASSWORD|SECRET|KEY|AUTH' \
-    | sed -E 's#(://[^:/@ ]*:)[^@ ]*@#\1***@#g' >&2
+# Every published port must end up on 127.0.0.1. The rendered config holds the secrets from
+# .env, so it is kept in a variable and only port numbers and addresses are ever printed.
+# port_bindings reads `docker compose config` and prints "<published> <host_ip>" for each
+# entry of every `ports:` list ("*" when no host_ip is set, i.e. all interfaces).
+port_bindings() {
+  awk '
+    function flush() {
+      if (item) print (pub == "" ? "?" : pub) " " (hip == "" ? "*" : hip)
+      item = 0; pub = ""; hip = ""
+    }
+    {
+      match($0, /^ */); ind = RLENGTH; line = substr($0, ind + 1)
+      if (inports && line != "" && ind <= pind) { flush(); inports = 0 }
+      if (!inports) {
+        if (line == "ports:") { inports = 1; pind = ind; dash = -1 }
+        next
+      }
+      if (line ~ /^- / && (dash < 0 || ind == dash)) { flush(); dash = ind; item = 1; line = substr(line, 3) }
+      if (line ~ /^host_ip: /) { hip = substr(line, 10); gsub(/"/, "", hip) }
+      if (line ~ /^published: /) { pub = substr(line, 12); gsub(/"/, "", pub) }
+    }
+    END { flush() }
+  '
+}
+config=$("${COMPOSE[@]}" config)
+bindings=$(printf '%s\n' "$config" | port_bindings)
+unset config
+if [ -z "$bindings" ]; then
+  echo "ERROR: docker compose config shows no published ports; expected web on 127.0.0.1:3000" >&2
+  exit 1
+fi
+published=$(printf '%s\n' "$bindings" | wc -l | tr -d ' ')
+not_local=$(printf '%s\n' "$bindings" | grep -v ' 127\.0\.0\.1$' || true)
+if [ -n "$not_local" ]; then
+  echo "ERROR: these published ports are not bound to 127.0.0.1 (published host_ip):" >&2
+  printf '%s\n' "$not_local" >&2
   exit 1
 fi
 echo "All $published published ports are bound to 127.0.0.1"
