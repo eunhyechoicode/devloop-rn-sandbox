@@ -4,7 +4,7 @@
 import { randomBytes } from "node:crypto";
 import { propagateAttributes, startObservation } from "@langfuse/tracing";
 import { estimateCost } from "./lib/compare/estimateCost.js";
-import { parseCompareArgs } from "./lib/compare/parseCompareArgs.js";
+import { CompareFlag, CompareMode, parseCompareArgs } from "./lib/compare/parseCompareArgs.js";
 import { runEachModel } from "./lib/compare/runEachModel.js";
 import { runStamp } from "./lib/compare/runStamp.js";
 import { summaryTable, type CallRow } from "./lib/compare/summaryTable.js";
@@ -27,17 +27,39 @@ const LABEL = "staging";
 const DATASET = "shot-scenes";
 const ESTIMATE_OUTPUT_TOKENS = 1500;
 
-const mockModel = async (_model: string, prompt: string): Promise<StepResult<string>> => {
+type ModelCaller = (model: string, prompt: string) => Promise<StepResult<string>>;
+
+const mockModel: ModelCaller = async (_model, prompt) => {
   const text = `Mock shot for a ${prompt.length}-character prompt. The camera pushes in slowly.`;
   return { value: text, output: text, usage: { input: 120, output: 80 } };
+};
+
+/** What each mode means for this script. */
+const MODE_SETTINGS: Record<CompareMode, {
+  /** LF_DATASET_SUFFIX must be set, so the run never lands on the real dataset. */
+  requiresSuffix: boolean;
+  runIdPrefix: string;
+  tag: string;
+  /** Left out for a dry run, which stops after the estimate. Loaded lazily: only --run loads the Gemini client. */
+  loadModel?: () => Promise<ModelCaller>;
+}> = {
+  [CompareMode.Dry]: { requiresSuffix: false, runIdPrefix: "compare-", tag: "compare-models" },
+  [CompareMode.Mock]: { requiresSuffix: true, runIdPrefix: "compare-mock-", tag: "compare-models-mock", loadModel: async () => mockModel },
+  [CompareMode.Run]: {
+    requiresSuffix: false,
+    runIdPrefix: "compare-",
+    tag: "compare-models",
+    loadModel: async () => (await import("./lib/gemini/geminiText.js")).geminiText,
+  },
 };
 
 runScript(async () => {
   const table = readPriceTable();
   const { mode, models } = parseCompareArgs(process.argv.slice(2), table.map((modelEntry) => modelEntry.id));
+  const settings = MODE_SETTINGS[mode];
   const suffix = process.env.LF_DATASET_SUFFIX;
-  if (mode === "mock" && suffix === undefined) {
-    throw new Error("--mock needs LF_DATASET_SUFFIX (e.g. -test), so mock runs never land on the real dataset");
+  if (settings.requiresSuffix && suffix === undefined) {
+    throw new Error(`${CompareFlag.Mock} needs LF_DATASET_SUFFIX (e.g. -test), so mock runs never land on the real dataset`);
   }
 
   // The dataset in Langfuse must match the YAML file exactly (active items only).
@@ -58,8 +80,8 @@ runScript(async () => {
 
   // One prompt version for every call. Mock runs are marked in the run ID and the tag.
   const prompt = await langfuse.prompt.get(PROMPT, { label: LABEL, type: "text", cacheTtlSeconds: 0 });
-  const runId = `compare-${mode === "mock" ? "mock-" : ""}${runStamp(new Date())}-${randomBytes(2).toString("hex")}`;
-  const tags = [mode === "mock" ? "compare-models-mock" : "compare-models", runId];
+  const runId = `${settings.runIdPrefix}${runStamp(new Date())}-${randomBytes(2).toString("hex")}`;
+  const tags = [settings.tag, runId];
   const prompts = dataset.items.map((item) => prompt.compile({ scene: (item.input as { scene: string }).scene }));
   const estimate = estimateCost(table.filter((modelEntry) => models.includes(modelEntry.id)), prompts, ESTIMATE_OUTPUT_TOKENS);
   console.log(`mode ${mode} | run ${runId} | dataset ${datasetName} | prompt ${PROMPT} v${prompt.version} (${LABEL})`);
@@ -71,8 +93,9 @@ runScript(async () => {
   for (const modelEstimate of estimate.perModel) console.log(`  ${modelEstimate.model}: ${modelEstimate.usd === undefined ? "no price" : `$${modelEstimate.usd.toFixed(4)}`}`);
   const excluded = estimate.excluded.length ? ` (excludes ${estimate.excluded.join(", ")}: no price)` : "";
   console.log(`  total: $${estimate.total.toFixed(4)}${excluded}`);
-  if (mode === "dry") {
-    console.log("dry run: no model call, nothing written. Use --mock (with LF_DATASET_SUFFIX) or --run.");
+  const loadModel = settings.loadModel;
+  if (!loadModel) {
+    console.log(`dry run: no model call, nothing written. Use ${CompareFlag.Mock} (with LF_DATASET_SUFFIX) or ${CompareFlag.Run}.`);
     return;
   }
   // Tracing must be on before the first call; this probe span is never ended, so never sent.
@@ -80,7 +103,7 @@ runScript(async () => {
     throw new Error("Tracing is off (no span is recorded): stopping before any model call");
   }
 
-  const callModel = mode === "mock" ? mockModel : (await import("./lib/gemini/geminiText.js")).geminiText;
+  const callModel = await loadModel();
   const rows: CallRow[] = [];
   const runNames: string[] = [];
   const planned: Pair[] = [];

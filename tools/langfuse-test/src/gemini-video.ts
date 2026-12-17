@@ -11,12 +11,12 @@ import { mediaField } from "./lib/output/mediaField.js";
 import { saveMetadata } from "./lib/output/saveMetadata.js";
 import { saveVideo } from "./lib/output/saveVideo.js";
 import { getPrompt } from "./lib/prompts/getPrompt.js";
+import { SCENE, SHOT_ID } from "./sampleShot.js";
 
-const SCENE = "An alley just after the rain. A figure holding a red umbrella stops in front of a puddle.";
 const RESOLUTION = process.env.GEMINI_VIDEO_RESOLUTION ?? "360p";
 const DURATION = process.env.GEMINI_VIDEO_DURATION ?? "5s"; // the API default is 10s: twice the cost
 const runId = randomUUID();
-const input = { scene: SCENE, shot_id: "sh012", run_id: runId };
+const input = { scene: SCENE, shot_id: SHOT_ID, run_id: runId };
 
 runScript(() =>
   trace("shot-gemini-video", { tags: ["gemini-video"], input }, async (traceId) => {
