@@ -53,7 +53,7 @@ test("bad tables are rejected with the exact message", () => {
     [price('input_usd_per_1m: "1", output_usd_per_1m: 2, checked: "2026-12-17"'), "models[0]: price.input_usd_per_1m must be a number >= 0"],
     [price('input_usd_per_1m: 1, output_usd_per_1m: -2, checked: "2026-12-17"'), "models[0]: price.output_usd_per_1m must be a number >= 0"],
     [price('output_usd_per_1m: 2, checked: "2026-12-17"'), "models[0]: price.input_usd_per_1m must be a number >= 0"],
-    // checked is tested before the two prices, so a price with nothing valid names checked.
+    // checked is tested before the two prices, so a bad input price with no checked date names checked.
     [price("input_usd_per_1m: x, output_usd_per_1m: 2"), 'models[0]: price.checked must be a date like "2026-12-17"'],
     ...["2026-02-30", "2026-13-01", "2026-00-10", "2026-4-1"].map((day): [string, string] => [
       price(`input_usd_per_1m: 1, output_usd_per_1m: 2, checked: "${day}"`),

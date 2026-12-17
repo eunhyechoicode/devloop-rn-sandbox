@@ -54,6 +54,7 @@ test("bad files are rejected with the exact message", () => {
     [file("  - id: A 1\n    scene: s\n    constraints: { colour: red, action: a, camera_moves: 1 }\n"), "items[0].id must be lowercase letters, digits and dashes"],
     [file("  - id: a1\n    scene: ' s'\n    constraints: { colour: red, action: a, camera_moves: 1 }\n"), "items[0].scene must be a non-empty string without outer spaces"],
     [file("  - id: a1\n    scene: s\n"), "items[0].constraints is missing"],
+    [file(item() + "  - id: b1\n    scene: s\n"), "items[1].constraints is missing"],
     [c("colour: '', action: a, camera_moves: 1"), "items[0].constraints.colour must be a non-empty string without outer spaces"],
     [c("colour: red, camera_moves: 1"), "items[0].constraints.action must be a non-empty string without outer spaces"],
     [c("colour: red, action: a, camera_moves: 0"), "items[0].constraints.camera_moves must be a whole number >= 1"],
