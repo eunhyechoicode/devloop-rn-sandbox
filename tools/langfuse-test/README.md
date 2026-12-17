@@ -61,17 +61,24 @@ links point at MinIO on `localhost:9090`, so tunnel that port too when viewing f
 
 ```bash
 npm run sync-datasets                 # datasets/shot-scenes.yaml -> dataset shot-scenes
+LF_DATASET_SUFFIX=-test npm run sync-datasets              # -> shot-scenes-test
 npm run compare-models                # dry run: plan and estimated cost, no model call, no writes
-npm run compare-models -- --mock      # fake model, needs LF_DATASET_SUFFIX
-npm run compare-models -- --run       # real paid calls: models x scenes, each once, no retry
-npm run compare-models -- --run --models gemini-3.8-flash,gemini-4-hydrogen
+LF_DATASET_SUFFIX=-test npm run compare-models -- --mock   # fake model, needs the suffix
+```
+
+Paid alternatives (run one, not both); each call is made once, with no retry:
+
+```bash
+npm run compare-models -- --run       # PAID: all 4 models x 3 scenes = 12 calls
+npm run compare-models -- --run --models gemini-3.8-flash,gemini-4-hydrogen   # PAID: 2 x 3 = 6 calls
 ```
 
 - `sync-datasets` creates, updates or archives items so the dataset matches the YAML file; a
   second run prints `no change`. `LF_DATASET_SUFFIX` (shell only, e.g. `-test`) writes to
-  `shot-scenes-test` instead; unset means the real `shot-scenes`.
-- `compare-models` stops with "run npm run sync-datasets" when the dataset is missing or differs
-  from the file. It fetches the `shot-direction` prompt (staging) once and makes one Experiment
+  `shot-scenes-test` instead; unset means the real `shot-scenes`. compare-models reads the same variable.
+- `compare-models` stops with "run npm run sync-datasets" when the dataset is missing or its active
+  items (ID, input, expected output, metadata) differ from the YAML file; archived items and the
+  dataset description are not compared. It fetches the `shot-direction` prompt (staging) once and makes one Experiment
   run per model. Before any call it prints the run ID, dataset, prompt version, models, call count
   and the estimated cost with its basis. After the calls it prints a summary table (latency,
   tokens, cost, start of the output) with per-model totals, the run names and the session ID.

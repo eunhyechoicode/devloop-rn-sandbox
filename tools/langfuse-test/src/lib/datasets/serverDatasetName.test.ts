@@ -36,7 +36,7 @@ test("a composed item id over 255 characters is refused", () => {
 
 test("the settings file may not set LF_DATASET_SUFFIX, not even to blank", async () => {
   const file = join(mkdtempSync(join(tmpdir(), "env-")), "settings.env");
-  writeFileSync(file, "LANGFUSE_BASE_URL=http://127.0.0.1:1\nLF_DATASET_SUFFIX=\n");
+  writeFileSync(file, "LF_DATASET_SUFFIX=\n");
   process.env.LF_TEST_ENV_FILE = file;
   process.env.LF_DATASET_SUFFIX = "-test";
   await assert.rejects(import("../env/env.js"), /LF_DATASET_SUFFIX must be set in the shell/);
