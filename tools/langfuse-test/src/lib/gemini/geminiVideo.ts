@@ -1,4 +1,5 @@
 import type { StepResult } from "../observe/StepResult.js";
+import { MILLISECONDS_PER_SECOND } from "../time/millisecondsPerSecond.js";
 import { gemini } from "./gemini.js";
 import { geminiUsage } from "./geminiUsage.js";
 
@@ -24,6 +25,6 @@ export async function geminiVideo(
     value: { base64, mime: res.output_video?.mime_type ?? "video/mp4" },
     output: null, // the caller saves the file first and records where it went
     usage: geminiUsage(res.usage?.total_input_tokens, res.usage?.total_output_tokens),
-    metadata: { resolution, duration, seconds: (Date.now() - started) / 1000, status: res.status },
+    metadata: { resolution, duration, seconds: (Date.now() - started) / MILLISECONDS_PER_SECOND, status: res.status },
   };
 }

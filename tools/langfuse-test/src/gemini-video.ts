@@ -15,6 +15,7 @@ import { SCENE, SHOT_ID } from "./sampleShot.js";
 
 const RESOLUTION = process.env.GEMINI_VIDEO_RESOLUTION ?? "360p";
 const DURATION = process.env.GEMINI_VIDEO_DURATION ?? "5s"; // the API default is 10s: twice the cost
+const SHA256_PREVIEW_CHARS = 12;
 const runId = randomUUID();
 const input = { scene: SCENE, shot_id: SHOT_ID, run_id: runId };
 
@@ -39,7 +40,7 @@ runScript(() =>
         return { ...rendered, value: file, output: { file, video: mediaField(rendered.value, file.bytes) } };
       },
     );
-    console.log(`saved ${file.path} (${file.bytes} bytes, sha256 ${file.sha256.slice(0, 12)}…)`);
+    console.log(`saved ${file.path} (${file.bytes} bytes, sha256 ${file.sha256.slice(0, SHA256_PREVIEW_CHARS)}…)`);
 
     saveMetadata(runId, {
       trace_id: traceId,

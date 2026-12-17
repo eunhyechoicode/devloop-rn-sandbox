@@ -10,6 +10,8 @@ export type Obs = {
 /** The span name Langfuse gives each item of an experiment run. */
 const ITEM_SPAN_NAME = "experiment-item-run";
 const GENERATION_TYPE = "GENERATION";
+const EXPORT_POLL_TRIES = 20;
+const EXPORT_POLL_WAIT_MS = 1500;
 
 export type Pair = { model: string; runName: string; itemId: string };
 
@@ -18,7 +20,7 @@ export type Pair = { model: string; runName: string; itemId: string };
  * its experiment item span (run name + dataset item ID) AND a generation of that model directly
  * under it in the same trace. Ingestion is asynchronous, so it polls. Returns what is missing.
  */
-export async function verifyExport(fetchObs: () => Promise<Obs[]>, planned: Pair[], tries = 20, waitMs = 1500) {
+export async function verifyExport(fetchObs: () => Promise<Obs[]>, planned: Pair[], tries = EXPORT_POLL_TRIES, waitMs = EXPORT_POLL_WAIT_MS) {
   let missing: string[] = [];
   for (let i = 0; i < tries; i++) {
     const obs = await fetchObs();

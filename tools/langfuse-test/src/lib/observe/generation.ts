@@ -36,4 +36,5 @@ export async function generation<T>(
   }
 }
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message.slice(0, 200) : "Error");
+const ERROR_MESSAGE_MAX_CHARS = 200;
+const errorText = (error: unknown) => (error instanceof Error ? error.message.slice(0, ERROR_MESSAGE_MAX_CHARS) : "Error");

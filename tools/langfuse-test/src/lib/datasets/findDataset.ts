@@ -1,6 +1,8 @@
 import type { LangfuseClient } from "@langfuse/client";
 import { isNotFound } from "../http/isNotFound.js";
 
+const ITEM_PAGE_SIZE = 100;
+
 type Api = Pick<LangfuseClient["api"], "datasets" | "datasetItems">;
 
 /**
@@ -17,7 +19,7 @@ export async function findDataset(api: Api, name: string) {
   }
   const items = [];
   for (let page = 1; ; page++) {
-    const res = await api.datasetItems.list({ datasetName: name, page, limit: 100 });
+    const res = await api.datasetItems.list({ datasetName: name, page, limit: ITEM_PAGE_SIZE });
     items.push(...res.data);
     if (page >= res.meta.totalPages) break;
   }

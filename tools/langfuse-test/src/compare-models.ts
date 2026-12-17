@@ -3,7 +3,7 @@
 // `compare-models` (`compare-models-mock` for --mock) + run ID. Default is a dry run; only --run pays.
 import { randomBytes } from "node:crypto";
 import { propagateAttributes, startObservation } from "@langfuse/tracing";
-import { estimateCost } from "./lib/compare/estimateCost.js";
+import { CHARACTERS_PER_TOKEN, estimateCost } from "./lib/compare/estimateCost.js";
 import { CompareFlag, CompareMode, parseCompareArgs } from "./lib/compare/parseCompareArgs.js";
 import { runEachModel } from "./lib/compare/runEachModel.js";
 import { runStamp } from "./lib/compare/runStamp.js";
@@ -28,12 +28,20 @@ const PROMPT = "shot-direction";
 const LABEL = PromptLabel.Staging;
 const DATASET = "shot-scenes";
 const ESTIMATE_OUTPUT_TOKENS = 1500;
+const ESTIMATE_USD_DECIMALS = 4;
+/** process.argv holds node and the script path before the user's arguments. */
+const FIRST_USER_ARGUMENT = 2;
+const RUN_ID_RANDOM_BYTES = 2;
+const ROW_ERROR_MAX_CHARS = 80;
+const OBSERVATION_FETCH_LIMIT = 1000;
+const MOCK_INPUT_TOKENS = 120;
+const MOCK_OUTPUT_TOKENS = 80;
 
 type ModelCaller = (model: string, prompt: string) => Promise<StepResult<string>>;
 
 const mockModel: ModelCaller = async (_model, prompt) => {
   const text = `Mock shot for a ${prompt.length}-character prompt. The camera pushes in slowly.`;
-  return { value: text, output: text, usage: { input: 120, output: 80 } };
+  return { value: text, output: text, usage: { input: MOCK_INPUT_TOKENS, output: MOCK_OUTPUT_TOKENS } };
 };
 
 /** What each mode means for this script. */
@@ -57,7 +65,7 @@ const MODE_SETTINGS: Record<CompareMode, {
 
 runScript(async () => {
   const table = readPriceTable();
-  const { mode, models } = parseCompareArgs(process.argv.slice(2), table.map((modelEntry) => modelEntry.id));
+  const { mode, models } = parseCompareArgs(process.argv.slice(FIRST_USER_ARGUMENT), table.map((modelEntry) => modelEntry.id));
   const settings = MODE_SETTINGS[mode];
   const suffix = process.env[DATASET_SUFFIX_ENV];
   if (settings.requiresSuffix && suffix === undefined) {
@@ -82,19 +90,19 @@ runScript(async () => {
 
   // One prompt version for every call. Mock runs are marked in the run ID and the tag.
   const prompt = await langfuse.prompt.get(PROMPT, { label: LABEL, type: "text", cacheTtlSeconds: 0 });
-  const runId = `${settings.runIdPrefix}${runStamp(new Date())}-${randomBytes(2).toString("hex")}`;
+  const runId = `${settings.runIdPrefix}${runStamp(new Date())}-${randomBytes(RUN_ID_RANDOM_BYTES).toString("hex")}`;
   const tags = [settings.tag, runId];
   const prompts = dataset.items.map((item) => prompt.compile({ scene: (item.input as { scene: string }).scene }));
   const estimate = estimateCost(table.filter((modelEntry) => models.includes(modelEntry.id)), prompts, ESTIMATE_OUTPUT_TOKENS);
   console.log(`mode ${mode} | run ${runId} | dataset ${datasetName} | prompt ${PROMPT} v${prompt.version} (${LABEL})`);
   console.log(`models ${models.join(", ")} | ${models.length} x ${prompts.length} scenes = ${models.length * prompts.length} calls, each once, no retry`);
   console.log(
-    `estimate basis: input = prompt characters / 4; output = an assumed ${ESTIMATE_OUTPUT_TOKENS} tokens per call, ` +
+    `estimate basis: input = prompt characters / ${CHARACTERS_PER_TOKEN}; output = an assumed ${ESTIMATE_OUTPUT_TOKENS} tokens per call, ` +
       "thinking included (an assumption, not a limit: no output cap is set)",
   );
-  for (const modelEstimate of estimate.perModel) console.log(`  ${modelEstimate.model}: ${modelEstimate.usd === undefined ? "no price" : `$${modelEstimate.usd.toFixed(4)}`}`);
+  for (const modelEstimate of estimate.perModel) console.log(`  ${modelEstimate.model}: ${modelEstimate.usd === undefined ? "no price" : `$${modelEstimate.usd.toFixed(ESTIMATE_USD_DECIMALS)}`}`);
   const excluded = estimate.excluded.length ? ` (excludes ${estimate.excluded.join(", ")}: no price)` : "";
-  console.log(`  total: $${estimate.total.toFixed(4)}${excluded}`);
+  console.log(`  total: $${estimate.total.toFixed(ESTIMATE_USD_DECIMALS)}${excluded}`);
   const loadModel = settings.loadModel;
   if (!loadModel) {
     console.log(`dry run: no model call, nothing written. Use ${CompareFlag.Mock} (with ${DATASET_SUFFIX_ENV}) or ${CompareFlag.Run}.`);
@@ -136,7 +144,7 @@ runScript(async () => {
           } catch (error) {
             failedCalls.push((item as { id: string }).id);
             row.usage = (error as { usage?: Record<string, number> }).usage ?? row.usage;
-            row.error = error instanceof Error ? error.message.slice(0, 80) : "Error";
+            row.error = error instanceof Error ? error.message.slice(0, ROW_ERROR_MAX_CHARS) : "Error";
             throw error;
           } finally {
             row.cost = costFromUsage(price, row.usage);
@@ -154,7 +162,7 @@ runScript(async () => {
   // Every planned pair must be in Langfuse: item span + generation under it. Calls are never repeated.
   await flush();
   const fetchObs = async () =>
-    (await langfuse.api.observations.getMany({ sessionId: runId, fields: "core,basic,model,metadata", limit: 1000 })).data as Obs[];
+    (await langfuse.api.observations.getMany({ sessionId: runId, fields: "core,basic,model,metadata", limit: OBSERVATION_FETCH_LIMIT })).data as Obs[];
   const missing = await verifyExport(fetchObs, planned);
   for (const problem of missing) console.error(`export check: ${problem} (calls are not repeated)`);
   if (failed.length) console.error(`failed models: ${failed.join(", ")}`);
