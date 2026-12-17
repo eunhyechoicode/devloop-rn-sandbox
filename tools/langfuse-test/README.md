@@ -33,6 +33,7 @@ npm run smoke          # 1. mock trace, no model cost (guide section 3)
 npm run sync-prompts   # 2. push prompts/*.yaml to Langfuse, only when changed (section 5)
 npm run gemini-text    # 3. staging prompt → Gemini text model, traced with prompt version
 npm run gemini-video   # 4. Gemini writes a video prompt → Gemini Omni 360p video (paid)
+npm test               # unit tests of the harness (node:test, no network)
 ```
 
 - `prompts/` is the source of truth for fixed prompts. Edit the YAML and re-run
@@ -55,3 +56,37 @@ prompt version, models, trace id). `outputs/` is git-ignored. Videos up to `LF_M
 (a whole number of bytes, default 10 MiB = `10485760`; any other value such as `10MiB` stops the
 script before any paid call) are also uploaded to Langfuse media so they play in the trace view; the media
 links point at MinIO on `localhost:9090`, so tunnel that port too when viewing from a laptop.
+
+## Comparing text models
+
+```bash
+npm run sync-datasets                 # datasets/shot-scenes.yaml -> dataset shot-scenes
+npm run compare-models                # dry run: plan and estimated cost, no model call, no writes
+npm run compare-models -- --mock      # fake model, needs LF_DATASET_SUFFIX
+npm run compare-models -- --run       # real paid calls: models x scenes, each once, no retry
+npm run compare-models -- --run --models gemini-3.8-flash,gemini-4-hydrogen
+```
+
+- `sync-datasets` creates, updates or archives items so the dataset matches the YAML file; a
+  second run prints `no change`. `LF_DATASET_SUFFIX` (shell only, e.g. `-test`) writes to
+  `shot-scenes-test` instead; unset means the real `shot-scenes`.
+- `compare-models` stops with "run npm run sync-datasets" when the dataset is missing or differs
+  from the file. It fetches the `shot-direction` prompt (staging) once and makes one Experiment
+  run per model. Before any call it prints the run ID, dataset, prompt version, models, call count
+  and the estimated cost with its basis. After the calls it prints a summary table (latency,
+  tokens, cost, start of the output) with per-model totals, the run names and the session ID.
+  An export check then confirms that every model and scene reached Langfuse.
+- It exits non-zero when a model failed, an item has no result, or spans are missing. A failed
+  call is never repeated.
+- `--mock` runs are tagged `compare-models-mock` and their run ID contains `mock`; real runs
+  are tagged `compare-models`. Every trace also carries the run ID as tag and session ID.
+- Models and prices are in `models/compare-models.yaml`, with the date each price was checked.
+  Update them when the prices change. A model without a price shows `no price` and cost `n/a`, and is left out of
+  the estimated total.
+
+In Langfuse:
+- **Datasets > shot-scenes:** the runs are named `<prompt>-v<version>-<model>-<UTC stamp>`;
+  select them to compare.
+- **Sessions:** open the run ID.
+- **Traces:** filter by the tag `compare-models`. The experiment traces are in the environment
+  `sdk-experiment`.

@@ -81,7 +81,7 @@ test("export check: every pair needs its item span and a generation of its model
   const planned = [{ model: "a", runName: "r-a", itemId: "i1" }];
   const cases: [string, object[], string[]][] = [
     ["all present", [item("s1", "i1"), gen("s1")], []],
-    ["item span missing", [gen("s1")], ["a i1: no experiment item span"]],
+    ["item span missing", [gen("s1")], ["a i1: no matching item span"]],
     ["generation missing", [item("s1", "i1")], ["a i1: no generation under its item span"]],
     ["wrong parent", [item("s1", "i1"), gen("other")], ["a i1: no generation under its item span"]],
     ["other trace", [item("s1", "i1"), gen("s1", "t2")], ["a i1: no generation under its item span"]],
