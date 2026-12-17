@@ -5,7 +5,7 @@ type: text
 labels: [staging]
 config:
   schema_version: 1
-  target_model: gemini-omni-1.1-flash
+  target_model: gemini-omni-1.2-flash
 commit_message: Write one short English video prompt for a single shot
 prompt: |
   You write prompts for a text-to-video model.

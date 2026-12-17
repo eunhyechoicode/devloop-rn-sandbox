@@ -16,8 +16,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const TEXT_MODEL = process.env.GEMINI_TEXT_MODEL ?? "gemini-3.8-flash";
-const VIDEO_MODEL = process.env.GEMINI_VIDEO_MODEL ?? "gemini-omni-1.1-flash";
+const VIDEO_MODEL = process.env.GEMINI_VIDEO_MODEL ?? "gemini-omni-1.2-flash";
 const RESOLUTION = process.env.GEMINI_VIDEO_RESOLUTION ?? "360p";
+const DURATION = process.env.GEMINI_VIDEO_DURATION ?? "5s"; // default is 10s, which doubles the cost
 const LABEL = process.env.LF_PROMPT_LABEL ?? "staging";
 // Videos up to this size are also uploaded to Langfuse so they play in the UI.
 const MEDIA_MAX_BYTES = Number(process.env.LF_MEDIA_MAX_BYTES ?? 10 * 1024 * 1024);
@@ -31,7 +32,7 @@ async function main() {
     publicKey: config.publicKey,
     secretKey: config.secretKey,
   });
-  const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
+  const ai = new GoogleGenAI({ apiKey: config.geminiApiKey, apiVersion: "v1beta" }); // Interactions API is v1beta-only
 
   const template = await langfuse.prompt.get("video-prompt-writer", { label: LABEL, type: "text" });
   const writerPrompt = template.compile({ scene: SCENE });
@@ -76,7 +77,7 @@ async function main() {
         {
           model: VIDEO_MODEL,
           input: videoPrompt,
-          metadata: { resolution: RESOLUTION, prompt_source: "dynamic:write-video-prompt" },
+          metadata: { resolution: RESOLUTION, duration: DURATION, prompt_source: "dynamic:write-video-prompt" },
         },
         { asType: "generation" },
       );
@@ -85,7 +86,7 @@ async function main() {
         const interaction = await ai.interactions.create({
           model: VIDEO_MODEL,
           input: videoPrompt,
-          response_format: { type: "video", resolution: RESOLUTION },
+          response_format: { type: "video", resolution: RESOLUTION, duration: DURATION },
         });
         const data = interaction.output_video?.data;
         if (!data) throw new Error(`No video in response (status ${interaction.status})`);
@@ -105,6 +106,7 @@ async function main() {
           text_model: TEXT_MODEL,
           video_model: VIDEO_MODEL,
           resolution: RESOLUTION,
+          duration: DURATION,
           file: { path: videoPath, mime, bytes: bytes.length, sha256 },
           seconds: (Date.now() - started) / 1000,
           usage: interaction.usage ?? null,

@@ -37,7 +37,7 @@ npm run gemini-video   # 4. Gemini writes a video prompt → Gemini Omni 360p vi
 
 1. `write-video-prompt`: the fixed prompt `video-prompt-writer` (staging) asks the text model
    for one English video prompt. That output is a dynamic prompt and is kept only as trace data.
-2. `render-video`: `gemini-omni-1.1-flash` renders it at `GEMINI_VIDEO_RESOLUTION` (default `360p`).
+2. `render-video`: `gemini-omni-1.2-flash` renders it at `GEMINI_VIDEO_RESOLUTION` (default `360p`) and `GEMINI_VIDEO_DURATION` (default `5s`; the API default is 10s).
 
 The video is saved to `outputs/<run_id>/video.mp4` with `metadata.json` (path, bytes, sha256,
 prompt version, models, trace id). `outputs/` is git-ignored. Videos up to `LF_MEDIA_MAX_BYTES`
