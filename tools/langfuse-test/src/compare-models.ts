@@ -8,7 +8,7 @@ import { parseCompareArgs } from "./lib/compare/parseCompareArgs.js";
 import { runEachModel } from "./lib/compare/runEachModel.js";
 import { runStamp } from "./lib/compare/runStamp.js";
 import { summaryTable, type CallRow } from "./lib/compare/summaryTable.js";
-import { verifyExport } from "./lib/compare/verifyExport.js";
+import { verifyExport, type Obs, type Pair } from "./lib/compare/verifyExport.js";
 import { costFromUsage } from "./lib/cost/costFromUsage.js";
 import { readPriceTable } from "./lib/cost/readPriceTable.js";
 import { datasetItemBody } from "./lib/datasets/datasetItemBody.js";
@@ -82,9 +82,11 @@ runScript(async () => {
   const callModel = mode === "mock" ? mockModel : (await import("./lib/gemini/geminiText.js")).geminiText;
   const rows: CallRow[] = [];
   const runNames: string[] = [];
+  const planned: Pair[] = [];
   const failed = await runEachModel(models, async (model) => {
     const runName = `${PROMPT}-v${prompt.version}-${model}-${runStamp(new Date())}`;
     runNames.push(runName);
+    planned.push(...dataset.items.map((i) => ({ model, runName, itemId: i.id })));
     const price = table.find((m) => m.id === model)?.price;
     const failedCalls: string[] = [];
     const result = await dataset.runExperiment({
@@ -107,7 +109,7 @@ runScript(async () => {
             });
           } catch (error) {
             failedCalls.push((item as { id: string }).id);
-            row.usage = (error as { usage?: Record<string, number> }).usage;
+            row.usage = (error as { usage?: Record<string, number> }).usage ?? row.usage;
             row.error = error instanceof Error ? error.message.slice(0, 80) : "Error";
             throw error;
           } finally {
@@ -123,12 +125,12 @@ runScript(async () => {
   for (const line of summaryTable(rows)) console.log(line);
   console.log(`session ${runId} | tags ${tags.join(", ")} | runs: ${runNames.join(", ")}`);
 
-  // Every call must have reached Langfuse. Lost spans are reported; calls are never repeated.
+  // Every planned pair must be in Langfuse: item span + generation under it. Calls are never repeated.
   await flush();
-  const count = async () =>
-    (await langfuse.api.observations.getMany({ sessionId: runId, type: "GENERATION", fields: "core", limit: 1000 })).data.length;
-  const exported = await verifyExport(count, rows.length);
-  if (!exported.ok) console.error(`export check: ${rows.length} generations made, ${exported.found} in Langfuse (calls are not repeated)`);
+  const fetchObs = async () =>
+    (await langfuse.api.observations.getMany({ sessionId: runId, fields: "core,basic,model,metadata", limit: 1000 })).data as Obs[];
+  const missing = await verifyExport(fetchObs, planned);
+  for (const m of missing) console.error(`export check: ${m} (calls are not repeated)`);
   if (failed.length) console.error(`failed models: ${failed.join(", ")}`);
-  if (failed.length || !exported.ok) process.exitCode = 1;
+  if (failed.length || missing.length) process.exitCode = 1;
 });

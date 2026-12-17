@@ -74,11 +74,22 @@ test("failure accounting: failed calls, skipped items and a skipped model are na
   assert.deepEqual(failed, ["callFails", "itemSkipped", "wholeModelSkipped", "throws"]);
 });
 
-test("export check: a lost span gives a failed check, a late one is waited for", async () => {
-  assert.deepEqual(await verifyExport(async () => 20, 24, 3, 1), { ok: false, found: 20 });
-  let n = 22;
-  assert.deepEqual(await verifyExport(async () => n++, 24, 5, 1), { ok: true, found: 24 });
-  assert.deepEqual(await verifyExport(async () => 0, 0, 1, 1), { ok: true, found: 0 });
+test("export check: every pair needs its item span and a generation of its model under it", async () => {
+  const meta = (item: string) => ({ experiment_run_name: "r-a", dataset_item_id: item });
+  const item = (id: string, itemId: string, traceId = "t1") => ({ id, traceId, type: "SPAN", name: "experiment-item-run", metadata: meta(itemId) });
+  const gen = (parent: string, traceId = "t1", model = "a") => ({ id: `g-${parent}`, traceId, type: "GENERATION", name: "g", parentObservationId: parent, model });
+  const planned = [{ model: "a", runName: "r-a", itemId: "i1" }];
+  const cases: [string, object[], string[]][] = [
+    ["all present", [item("s1", "i1"), gen("s1")], []],
+    ["item span missing", [gen("s1")], ["a i1: no experiment item span"]],
+    ["generation missing", [item("s1", "i1")], ["a i1: no generation under its item span"]],
+    ["wrong parent", [item("s1", "i1"), gen("other")], ["a i1: no generation under its item span"]],
+    ["other trace", [item("s1", "i1"), gen("s1", "t2")], ["a i1: no generation under its item span"]],
+    ["other model", [item("s1", "i1"), gen("s1", "t1", "b")], ["a i1: no generation under its item span"]],
+  ];
+  for (const [name, obs, missing] of cases) assert.deepEqual(await verifyExport(async () => obs as never, planned, 2, 1), missing, name);
+  let calls = 0; // late arrival is waited for
+  assert.deepEqual(await verifyExport(async () => (calls++ ? [item("s1", "i1"), gen("s1")] : []) as never, planned, 3, 1), []);
 });
 
 test("gemini responses: usage is kept, also when there is no text or only thinking", () => {
