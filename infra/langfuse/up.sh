@@ -19,6 +19,9 @@ if [ -z "${LF_CLEAN_ENV:-}" ]; then
     bash "$0" "$@"
 fi
 
+# Callers such as "sudo -u manta" may start us in a folder we cannot read.
+cd "$HOME"
+
 umask 077
 LF_DIR="${LF_DIR:-$HOME/langfuse}"
 LF_VERSION="${LF_VERSION:-4.98.0}"
