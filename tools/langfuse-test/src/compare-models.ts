@@ -2,6 +2,7 @@
 // one Experiment run per model on the dataset, and every trace shares one session ID and the tags
 // `compare-models` (`compare-models-mock` for --mock) + run ID. Default is a dry run; only --run pays.
 import { randomBytes } from "node:crypto";
+import type { TextPromptClient } from "@langfuse/client";
 import { propagateAttributes, startObservation } from "@langfuse/tracing";
 import { CHARACTERS_PER_TOKEN, estimateCost } from "./lib/compare/estimateCost.js";
 import { CompareFlag, CompareMode, parseCompareArgs } from "./lib/compare/parseCompareArgs.js";
@@ -61,16 +62,53 @@ const MODE_SETTINGS: Record<CompareMode, {
   },
 };
 
+type ModeSettings = (typeof MODE_SETTINGS)[CompareMode];
+type Dataset = Awaited<ReturnType<typeof langfuse.dataset.get>>;
+type ExperimentItem = Parameters<Parameters<Dataset["runExperiment"]>[0]["task"]>[0];
+type ModelEntry = ReturnType<typeof readPriceTable>[number];
+/** What every step after the dataset check works on. */
+type RunPlan = {
+  mode: CompareMode;
+  models: string[];
+  datasetName: string;
+  dataset: Dataset;
+  prompt: TextPromptClient;
+  runId: string;
+  tags: string[];
+  prompts: string[];
+};
+/** What the model runs collect for the summary and the export check. */
+type RunRecords = { rows: CallRow[]; runNames: string[]; planned: Pair[] };
+/** What one model's run collects about its own items. */
+type ItemSink = { rows: CallRow[]; failedCalls: string[] };
+
 runScript(async () => {
   const table = readPriceTable();
   const { mode, models } = parseCompareArgs(process.argv.slice(FIRST_USER_ARGUMENT), table.map((modelEntry) => modelEntry.id));
   const settings = MODE_SETTINGS[mode];
+  const { datasetName, dataset } = await loadCheckedDataset(datasetSuffix(settings));
+  const plan = await planRun(mode, models, settings, datasetName, dataset);
+  printEstimate(plan, table);
+  if (!settings.loadModel) return printDryRunStop();
+  checkTracingIsOn();
+  const callModel = await settings.loadModel();
+  const records: RunRecords = { rows: [], runNames: [], planned: [] };
+  const failed = await runEachModel(models, (model) => runOneModel(plan, callModel, model, records));
+  printSummary(plan, records);
+  const missing = await checkExport(plan.runId, records.planned);
+  setExitCode(failed, missing);
+});
+
+function datasetSuffix(settings: ModeSettings): string | undefined {
   const suffix = process.env[DATASET_SUFFIX_ENV];
   if (settings.requiresSuffix && suffix === undefined) {
     throw new Error(`${CompareFlag.Mock} needs ${DATASET_SUFFIX_ENV} (e.g. -test), so mock runs never land on the real dataset`);
   }
+  return suffix;
+}
 
-  // The dataset in Langfuse must match the YAML file exactly (active items only).
+/** The dataset in Langfuse must match the YAML file exactly (active items only). */
+async function loadCheckedDataset(suffix: string | undefined): Promise<{ datasetName: string; dataset: Dataset }> {
   const files = readDatasetFiles();
   const file = files.find((datasetFile) => datasetFile.name === DATASET);
   if (!file) throw new Error(`datasets/ has no ${DATASET} file`);
@@ -85,12 +123,24 @@ runScript(async () => {
   if (!dataset || stableJson(dataset.items.map(key).sort()) !== stableJson(wanted)) {
     throw new Error(`Dataset ${datasetName} is missing or differs from datasets/${DATASET}.yaml: run npm run sync-datasets`);
   }
+  return { datasetName, dataset };
+}
 
-  // One prompt version for every call. Mock runs are marked in the run ID and the tag.
+/** One prompt version for every call. Mock runs are marked in the run ID and the tag. */
+async function planRun(mode: CompareMode, models: string[], settings: ModeSettings, datasetName: string, dataset: Dataset): Promise<RunPlan> {
   const prompt = await langfuse.prompt.get(PROMPT, { label: LABEL, type: "text", cacheTtlSeconds: 0 });
   const runId = `${settings.runIdPrefix}${runStamp(new Date())}-${randomBytes(RUN_ID_RANDOM_BYTES).toString("hex")}`;
   const tags = [settings.tag, runId];
-  const prompts = dataset.items.map((item) => prompt.compile({ scene: (item.input as { scene: string }).scene }));
+  const prompts = dataset.items.map((item) => compileFor(prompt, item));
+  return { mode, models, datasetName, dataset, prompt, runId, tags, prompts };
+}
+
+function compileFor(prompt: TextPromptClient, item: { input?: unknown }): string {
+  return prompt.compile({ scene: (item.input as { scene: string }).scene });
+}
+
+function printEstimate(plan: RunPlan, table: ModelEntry[]): void {
+  const { mode, models, runId, datasetName, prompt, prompts } = plan;
   const estimate = estimateCost(table.filter((modelEntry) => models.includes(modelEntry.id)), prompts, ESTIMATE_OUTPUT_TOKENS);
   console.log(`mode ${mode} | run ${runId} | dataset ${datasetName} | prompt ${PROMPT} v${prompt.version} (${LABEL})`);
   console.log(`models ${models.join(", ")} | ${models.length} x ${prompts.length} scenes = ${models.length * prompts.length} calls, each once, no retry`);
@@ -101,56 +151,69 @@ runScript(async () => {
   for (const modelEstimate of estimate.perModel) console.log(`  ${modelEstimate.model}: ${modelEstimate.usd === undefined ? "no price" : `$${modelEstimate.usd.toFixed(ESTIMATE_USD_DECIMALS)}`}`);
   const excluded = estimate.excluded.length ? ` (excludes ${estimate.excluded.join(", ")}: no price)` : "";
   console.log(`  total: $${estimate.total.toFixed(ESTIMATE_USD_DECIMALS)}${excluded}`);
-  const loadModel = settings.loadModel;
-  if (!loadModel) {
-    console.log(`dry run: no model call, nothing written. Use ${CompareFlag.Mock} (with ${DATASET_SUFFIX_ENV}) or ${CompareFlag.Run}.`);
-    return;
-  }
+}
+
+function printDryRunStop(): void {
+  console.log(`dry run: no model call, nothing written. Use ${CompareFlag.Mock} (with ${DATASET_SUFFIX_ENV}) or ${CompareFlag.Run}.`);
+}
+
+function checkTracingIsOn(): void {
   // Tracing must be on before the first call; this probe span is never ended, so never sent.
   if (!startObservation("compare-preflight").otelSpan.isRecording()) {
     throw new Error("Tracing is off (no span is recorded): stopping before any model call");
   }
+}
 
-  const callModel = await loadModel();
-  const rows: CallRow[] = [];
-  const runNames: string[] = [];
-  const planned: Pair[] = [];
-  const failed = await runEachModel(models, async (model) => {
-    const runName = `${PROMPT}-v${prompt.version}-${model}-${runStamp(new Date())}`;
-    runNames.push(runName);
-    planned.push(...dataset.items.map((item) => ({ model, runName, itemId: item.id })));
-    const failedCalls: string[] = [];
-    const result = await dataset.runExperiment({
-      name: `compare-models ${model}`,
-      runName,
-      metadata: { run_id: runId, model, prompt_version: prompt.version, mode },
-      maxConcurrency: 1, // sequential; the runner never retries a failed item
-      task: (item) =>
-        propagateAttributes({ sessionId: runId, tags, traceName: "compare-models" }, async () => {
-          const input = prompt.compile({ scene: (item.input as { scene: string }).scene });
-          const scene = String((item.metadata as { shot_id?: string })?.shot_id);
-          const attrs = { model, input, prompt, metadata: { label: LABEL, run_id: runId, mode } };
-          const outcome = await runStep("draft-gemini", attrs, () => callModel(model, input));
-          rows.push(callRow(model, scene, outcome));
-          if (outcome.ok) return outcome.value;
-          // The runner counts the item as failed only when the task throws; it logs only the message.
-          failedCalls.push((item as { id: string }).id);
-          throw outcome.error;
-        }),
-    });
-    const returned = result.itemResults.map((itemResult) => (itemResult.item as { id: string }).id);
-    return { planned: dataset.items.map((item) => item.id), returned, failedCalls };
+/** One Experiment run of one model over every dataset item. */
+async function runOneModel(plan: RunPlan, callModel: ModelCaller, model: string, records: RunRecords) {
+  const { dataset, prompt, runId, mode } = plan;
+  const runName = `${PROMPT}-v${prompt.version}-${model}-${runStamp(new Date())}`;
+  records.runNames.push(runName);
+  records.planned.push(...dataset.items.map((item) => ({ model, runName, itemId: item.id })));
+  const sink: ItemSink = { rows: records.rows, failedCalls: [] };
+  const result = await dataset.runExperiment({
+    name: `compare-models ${model}`,
+    runName,
+    metadata: { run_id: runId, model, prompt_version: prompt.version, mode },
+    maxConcurrency: 1, // sequential; the runner never retries a failed item
+    task: (item) => runOneItem(plan, callModel, model, item, sink),
   });
+  const returned = result.itemResults.map((itemResult) => (itemResult.item as { id: string }).id);
+  return { planned: dataset.items.map((item) => item.id), returned, failedCalls: sink.failedCalls };
+}
 
-  for (const line of summaryTable(rows)) console.log(line);
-  console.log(`session ${runId} | tags ${tags.join(", ")} | runs: ${runNames.join(", ")}`);
+/** One model call on one dataset item, traced in the run's session. */
+function runOneItem(plan: RunPlan, callModel: ModelCaller, model: string, item: ExperimentItem, sink: ItemSink) {
+  const { prompt, runId, tags, mode } = plan;
+  return propagateAttributes({ sessionId: runId, tags, traceName: "compare-models" }, async () => {
+    const input = compileFor(prompt, item);
+    const scene = String((item.metadata as { shot_id?: string })?.shot_id);
+    const attrs = { model, input, prompt, metadata: { label: LABEL, run_id: runId, mode } };
+    const outcome = await runStep("draft-gemini", attrs, () => callModel(model, input));
+    sink.rows.push(callRow(model, scene, outcome));
+    if (outcome.ok) return outcome.value;
+    // The runner counts the item as failed only when the task throws; it logs only the message.
+    sink.failedCalls.push((item as { id: string }).id);
+    throw outcome.error;
+  });
+}
 
-  // Every planned pair must be in Langfuse: item span + generation under it. Calls are never repeated.
+function printSummary(plan: RunPlan, records: RunRecords): void {
+  for (const line of summaryTable(records.rows)) console.log(line);
+  console.log(`session ${plan.runId} | tags ${plan.tags.join(", ")} | runs: ${records.runNames.join(", ")}`);
+}
+
+/** Every planned pair must be in Langfuse: item span + generation under it. Calls are never repeated. */
+async function checkExport(runId: string, planned: Pair[]): Promise<string[]> {
   await flush();
   const fetchObs = async () =>
     (await langfuse.api.observations.getMany({ sessionId: runId, fields: "core,basic,model,metadata", limit: OBSERVATION_FETCH_LIMIT })).data as Obs[];
   const missing = await verifyExport(fetchObs, planned);
   for (const problem of missing) console.error(`export check: ${problem} (calls are not repeated)`);
+  return missing;
+}
+
+function setExitCode(failed: string[], missing: string[]): void {
   if (failed.length) console.error(`failed models: ${failed.join(", ")}`);
   if (failed.length || missing.length) process.exitCode = 1;
-});
+}
