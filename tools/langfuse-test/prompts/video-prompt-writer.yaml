@@ -1,0 +1,15 @@
+# Fixed prompt. Edit here and run `npm run sync-prompts`; do not edit it in the Langfuse UI.
+# Its output is a dynamic prompt: Gemini writes the video prompt, and the trace records it as data.
+name: video-prompt-writer
+type: text
+labels: [staging]
+config:
+  schema_version: 1
+  target_model: gemini-omni-1.1-flash
+commit_message: Write one short English video prompt for a single shot
+prompt: |
+  You write prompts for a text-to-video model.
+  Write one English prompt of at most 60 words for a single continuous shot of about 5 seconds.
+  Keep the colors and the character's action from the scene. Include exactly one camera move.
+  Return only the prompt text, with no title or quotes.
+  Scene: {{scene}}
