@@ -21,3 +21,11 @@ test("with orMessage, an error text naming 404 or not found also means missing",
   assert.equal(isNotFound(withStatus(500, "server error"), options), false);
   assert.equal(isNotFound("Status code: 404", options), true);
 });
+
+test("null and undefined throw a TypeError in both modes", () => {
+  for (const error of [null, undefined]) {
+    for (const options of [{}, { orMessage: true }]) {
+      assert.throws(() => isNotFound(error, options), TypeError, `${error} ${JSON.stringify(options)}`);
+    }
+  }
+});
