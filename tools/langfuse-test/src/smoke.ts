@@ -1,34 +1,14 @@
-// Section 3 of the guide in TypeScript: one trace, one mock generation, no model cost.
-import { config } from "./env.js";
-import { shutdown } from "./instrumentation.js";
-import {
-  getActiveTraceId,
-  propagateAttributes,
-  startActiveObservation,
-  startObservation,
-} from "@langfuse/tracing";
+// 1. One trace with one mock generation. No model cost (guide section 3).
+import { generation } from "./lib/observe/generation.js";
+import { runScript } from "./lib/observe/runScript.js";
+import { trace } from "./lib/observe/trace.js";
 
-async function main() {
-  console.log(`Langfuse: ${config.baseUrl} (settings: ${config.envFile})`);
-  await startActiveObservation("shot-smoke", async (root) => {
-    await propagateAttributes({ sessionId: "demo-ep01", tags: ["demo"] }, async () => {
-      root.update({ input: { shot_id: "sh012" } });
-      const g = startObservation(
-        "mock-script",
-        { model: "demo-local", input: "비가 그친 골목" },
-        { asType: "generation" },
-      );
-      g.update({ output: "물웅덩이에 간판이 비친다." });
-      g.end();
-      root.update({ output: { status: "ok" } });
-      console.log("trace_id", getActiveTraceId());
-    });
-  });
-}
-
-main()
-  .catch((err) => {
-    console.error(err);
-    process.exitCode = 1;
-  })
-  .finally(shutdown);
+runScript(() =>
+  trace("shot-smoke", { tags: ["demo"], input: { shot_id: "sh012" } }, async () => {
+    const reply = "물웅덩이에 간판이 비친다.";
+    await generation("mock-script", { model: "demo-local", input: "비가 그친 골목" }, async () => ({
+      value: reply,
+      output: reply,
+    }));
+  }),
+);

@@ -1,0 +1,30 @@
+import "../langfuse/otel.js";
+import { startObservation, type LangfuseGenerationAttributes } from "@langfuse/tracing";
+import { notify } from "./middleware.js";
+import type { StepResult } from "./StepResult.js";
+
+/** One model call inside a trace: start → record the result or the error → end. */
+export async function generation<T>(
+  name: string,
+  attrs: LangfuseGenerationAttributes,
+  call: () => Promise<StepResult<T>>,
+): Promise<T> {
+  const g = startObservation(name, attrs, { asType: "generation" });
+  const started = Date.now();
+  try {
+    const r = await call();
+    const metadata = { ...attrs.metadata, ...r.metadata };
+    g.update({ output: r.output, usageDetails: r.usage, metadata });
+    notify({ name, ms: Date.now() - started });
+    return r.value;
+  } catch (error) {
+    g.update({ level: "ERROR", statusMessage: errorText(error) });
+    notify({ name, ms: Date.now() - started, error });
+    if (error instanceof Error) Object.assign(error, { step: name }); // trace() reports which step failed
+    throw error;
+  } finally {
+    g.end();
+  }
+}
+
+const errorText = (e: unknown) => (e instanceof Error ? e.message.slice(0, 200) : "Error");
