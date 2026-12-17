@@ -16,12 +16,16 @@ test("suffix: unset, valid, empty, malformed, colliding or protected", () => {
     ["shot-scenes", "_x", /must look like/],
     ["shot-scenes", "-", /must look like/],
     ["shot", "-scenes", /turns shot into the real dataset shot-scenes/],
+    ["shot-", "scenes", /must look like/],
     ["demo-shot-scenes", undefined, /protected/],
     ["demo-shot", "-scenes", /protected/],
   ];
   for (const [name, suffix, error] of refused) {
     assert.throws(() => serverDatasetName(name, suffix, sources), error, `${name} + ${suffix}`);
   }
+  // A single source named "shot": the real name is not among the sources, and still refused.
+  assert.throws(() => serverDatasetName("shot", "-scenes", ["shot"]), /real dataset shot-scenes/);
+  assert.equal(serverDatasetName("shot", "-test", ["shot"]), "shot-test");
 });
 
 test("a composed item id over 255 characters is refused", () => {
