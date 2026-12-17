@@ -37,32 +37,32 @@ test("prices are read as numbers with the checked date", () => {
   assert.deepEqual(readPriceTable(path)[0].price, { inputUsdPer1M: 1.5, outputUsdPer1M: 7.5, checked: "2026-12-17" });
 });
 
-test("bad tables are rejected", () => {
-  assert.throws(() => readPriceTable(table("models: []\n")), /no models/);
-  assert.throws(() => readPriceTable(table("models:\n  - role: r\n")), /id must be a non-empty string/);
-  assert.throws(() => readPriceTable(table('models:\n  - id: ""\n    role: r\n')), /id must be a non-empty string/);
-  assert.throws(() => readPriceTable(table('models:\n  - id: " a"\n    role: r\n')), /without outer spaces/);
-  assert.throws(() => readPriceTable(table("models:\n  - id: a\n")), /role must not be blank/);
-  assert.throws(() => readPriceTable(table('models:\n  - id: a\n    role: "  "\n')), /role must not be blank/);
-  assert.throws(() => readPriceTable(table("models:\n  - id: a\n    role: r\n  - id: a\n    role: r\n")), /duplicate id a/);
-  assert.throws(
-    () => readPriceTable(table('models:\n  - id: a\n    role: r\n    price: { input_usd_per_1m: "1", output_usd_per_1m: 2, checked: "2026-12-17" }\n')),
-    /input_usd_per_1m must be a number/,
-  );
-  assert.throws(
-    () => readPriceTable(table('models:\n  - id: a\n    role: r\n    price: { input_usd_per_1m: 1, output_usd_per_1m: -2, checked: "2026-12-17" }\n')),
-    /output_usd_per_1m must be a number/,
-  );
-  assert.throws(
-    () => readPriceTable(table("models:\n  - id: a\n    role: r\n    price: { input_usd_per_1m: 1, output_usd_per_1m: 2 }\n")),
-    /checked must be a date/,
-  );
-  for (const day of ["2026-02-30", "2026-13-01", "2026-00-10", "2026-4-1"]) {
-    assert.throws(
-      () => readPriceTable(table(`models:\n  - id: a\n    role: r\n    price: { input_usd_per_1m: 1, output_usd_per_1m: 2, checked: "${day}" }\n`)),
-      /checked must be a date/,
-      day,
-    );
+test("bad tables are rejected with the exact message", () => {
+  const price = (body: string) => `models:\n  - id: a\n    role: r\n    price: { ${body} }\n`;
+  const bad: [string, string][] = [
+    ["models: []\n", "no models"],
+    ["", "no models"],
+    ["other: 1\n", "no models"],
+    ["models:\n  - role: r\n", "models[0]: id must be a non-empty string without outer spaces"],
+    ['models:\n  - id: ""\n    role: r\n', "models[0]: id must be a non-empty string without outer spaces"],
+    ['models:\n  - id: " a"\n    role: r\n', "models[0]: id must be a non-empty string without outer spaces"],
+    ["models:\n  - id: 7\n    role: r\n", "models[0]: id must be a non-empty string without outer spaces"],
+    ["models:\n  - id: a\n", "models[0]: role must not be blank"],
+    ['models:\n  - id: a\n    role: "  "\n', "models[0]: role must not be blank"],
+    ["models:\n  - id: a\n    role: r\n  - id: a\n    role: r\n", "models[1]: duplicate id a"],
+    [price('input_usd_per_1m: "1", output_usd_per_1m: 2, checked: "2026-12-17"'), "models[0]: price.input_usd_per_1m must be a number >= 0"],
+    [price('input_usd_per_1m: 1, output_usd_per_1m: -2, checked: "2026-12-17"'), "models[0]: price.output_usd_per_1m must be a number >= 0"],
+    [price('output_usd_per_1m: 2, checked: "2026-12-17"'), "models[0]: price.input_usd_per_1m must be a number >= 0"],
+    // checked is tested before the two prices, so a price with nothing valid names checked.
+    [price("input_usd_per_1m: x, output_usd_per_1m: 2"), 'models[0]: price.checked must be a date like "2026-12-17"'],
+    ...["2026-02-30", "2026-13-01", "2026-00-10", "2026-4-1"].map((day): [string, string] => [
+      price(`input_usd_per_1m: 1, output_usd_per_1m: 2, checked: "${day}"`),
+      'models[0]: price.checked must be a date like "2026-12-17"',
+    ]),
+  ];
+  for (const [yaml, message] of bad) {
+    const path = table(yaml);
+    assert.throws(() => readPriceTable(path), { message: `${path}: ${message}` }, yaml);
   }
 });
 

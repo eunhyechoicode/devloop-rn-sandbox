@@ -14,13 +14,20 @@ test("arguments: dry run by default, --mock or --run, a model subset, refusals",
   assert.deepEqual(parseCompareArgs([], known), { mode: "dry", models: known });
   assert.deepEqual(parseCompareArgs(["--mock", "--models", "c,a"], known), { mode: "mock", models: ["c", "a"] });
   assert.deepEqual(parseCompareArgs(["--run"], known), { mode: "run", models: known });
-  const refused: [string[], RegExp][] = [
-    [["--mock", "--run"], /only one of/],
-    [["--models", "a,x"], /Unknown or no models: x/],
-    [["--models"], /no models/],
-    [["--dry"], /Unknown argument --dry/],
+  assert.deepEqual(parseCompareArgs(["--models", " b , b,,a "], known), { mode: "dry", models: ["b", "a"] });
+  const usage = "Usage: compare-models [--mock | --run] [--models a,b]";
+  const refused: [string[], string][] = [
+    [["--mock", "--run"], "Pass only one of --mock and --run"],
+    [["--run", "--run"], "Pass only one of --mock and --run"],
+    [["--models", "a,x,y"], "Unknown or no models: x, y; known: a, b, c"],
+    [["--models"], "Unknown or no models: (none); known: a, b, c"],
+    [["--models", " , "], "Unknown or no models: (none); known: a, b, c"],
+    // --models takes the next argument as its list, even when that is a flag.
+    [["--models", "--run"], "Unknown or no models: --run; known: a, b, c"],
+    [["--dry"], `Unknown argument --dry. ${usage}`],
+    [["a"], `Unknown argument a. ${usage}`],
   ];
-  for (const [argv, error] of refused) assert.throws(() => parseCompareArgs(argv, known), error, argv.join(" "));
+  for (const [argv, message] of refused) assert.throws(() => parseCompareArgs(argv, known), { message }, argv.join(" "));
 });
 
 test("run stamps carry the UTC time, so two runs on one day differ", () => {
@@ -43,14 +50,27 @@ test("summary: n/a for no cost, partial for half a cost, totals per model with f
   assert.equal(costText({ input: 0.001, output: 0.002, total: 0.003 }), "$0.003000");
   assert.equal(costText({ output: 0.002 }), "$0.002000 (partial)");
   const lines = summaryTable([
-    { model: "p", scene: "s1", ms: 1500, usage: { input: 10, output: 20 }, cost: { input: 1, output: 2, total: 3 }, text: "ok text" },
+    { model: "p", scene: "s1", ms: 1500, usage: { input: 10, output: 20 }, cost: { input: 1, output: 2, total: 3 }, text: "ok\n  text" },
     { model: "p", scene: "s2", ms: 500, error: "boom" },
     { model: "u", scene: "s1", ms: 1000, usage: { input: 10, output: 20 }, text: "x" },
+    { model: "h", scene: "s1", ms: 1049, usage: { input: 5 }, cost: { input: 0.00075 }, text: "y".repeat(60) },
+    { model: "h", scene: "s2", ms: 0, usage: { input: 7, output: 3 }, cost: { input: 0.001, output: 0.002, total: 0.003 }, error: "late", text: "t" },
+    { model: "e", scene: "s1", ms: 20, cost: { input: 1, output: 2, total: 3 }, text: "z" },
   ]);
-  assert.equal(lines[1], "p | s1 | 1.5 | 10 | 20 | $3.000000 | ok text");
-  assert.equal(lines[2], "p | s2 | 0.5 | n/a | n/a | n/a | ERROR boom");
-  assert.equal(lines[4], "TOTAL p | 2 calls, 1 failed | in 10 | out 20 | $3.000000 (partial)");
-  assert.equal(lines[5], "TOTAL u | 1 calls, 0 failed | in 10 | out 20 | n/a");
+  assert.deepEqual(lines, [
+    "model | scene | sec | in | out | cost | output",
+    "p | s1 | 1.5 | 10 | 20 | $3.000000 | ok text",
+    "p | s2 | 0.5 | n/a | n/a | n/a | ERROR boom",
+    "u | s1 | 1.0 | 10 | 20 | n/a | x",
+    `h | s1 | 1.0 | 5 | n/a | $0.000750 (partial) | ${"y".repeat(50)}`,
+    "h | s2 | 0.0 | 7 | 3 | $0.003000 | ERROR late",
+    "e | s1 | 0.0 | n/a | n/a | $3.000000 | z",
+    "TOTAL p | 2 calls, 1 failed | in 10 | out 20 | $3.000000 (partial)",
+    "TOTAL u | 1 calls, 0 failed | in 10 | out 20 | n/a",
+    "TOTAL h | 2 calls, 1 failed | in 12 | out 3 | $0.003750 (partial)",
+    "TOTAL e | 1 calls, 0 failed | in 0 | out 0 | $3.000000",
+  ]);
+  assert.deepEqual(summaryTable([]), ["model | scene | sec | in | out | cost | output"]);
 });
 
 test("failure accounting: failed calls, skipped items and a skipped model are named, the rest still run", async () => {
