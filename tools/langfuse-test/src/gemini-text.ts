@@ -7,7 +7,7 @@ import { runScript } from "./lib/observe/runScript.js";
 import { trace } from "./lib/observe/trace.js";
 import { getPrompt } from "./lib/prompts/getPrompt.js";
 
-const SCENE = "비가 그친 골목. 붉은 우산을 든 인물이 물웅덩이 앞에 멈춘다.";
+const SCENE = "An alley just after the rain. A figure holding a red umbrella stops in front of a puddle.";
 const input = { scene: SCENE, shot_id: "sh012", run_id: randomUUID() };
 
 runScript(() =>

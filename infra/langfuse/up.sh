@@ -68,7 +68,7 @@ if [ -n "$VERSION" ] && ! [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 fi
 DEFAULT_VERSION=4.98.0
 
-# Callers such as "sudo -u manta" may start us in a folder we cannot read.
+# Callers such as "sudo -u docker-user" may start us in a folder we cannot read.
 cd "$HOME"
 
 umask 077

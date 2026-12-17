@@ -12,7 +12,7 @@ import { saveMetadata } from "./lib/output/saveMetadata.js";
 import { saveVideo } from "./lib/output/saveVideo.js";
 import { getPrompt } from "./lib/prompts/getPrompt.js";
 
-const SCENE = "비가 그친 골목. 붉은 우산을 든 인물이 물웅덩이 앞에 멈춘다.";
+const SCENE = "An alley just after the rain. A figure holding a red umbrella stops in front of a puddle.";
 const RESOLUTION = process.env.GEMINI_VIDEO_RESOLUTION ?? "360p";
 const DURATION = process.env.GEMINI_VIDEO_DURATION ?? "5s"; // the API default is 10s: twice the cost
 const runId = randomUUID();

@@ -5,9 +5,9 @@ Smallest possible checks that traces from TypeScript reach the local Langfuse
 
 ## Settings
 
-The Langfuse and Gemini settings come **only** from `~/.config/youstory/langfuse-local.env`
+The Langfuse and Gemini settings come **only** from `~/.config/langfuse-test/langfuse-local.env`
 (override the path with `LF_TEST_ENV_FILE`). Shell `LANGFUSE_*` and `GEMINI_*` variables are
-dropped before that file is read: swe3's shell points `LANGFUSE_*` at another Langfuse server,
+dropped before that file is read: this machine's shell may point `LANGFUSE_*` at another Langfuse server,
 and a stray shell `GEMINI_API_KEY` must not pay for these calls.
 
 ```

@@ -5,8 +5,8 @@ import { trace } from "./lib/observe/trace.js";
 
 runScript(() =>
   trace("shot-smoke", { tags: ["demo"], input: { shot_id: "sh012" } }, async () => {
-    const reply = "물웅덩이에 간판이 비친다.";
-    await generation("mock-script", { model: "demo-local", input: "비가 그친 골목" }, async () => ({
+    const reply = "A shop sign is reflected in the puddle.";
+    await generation("mock-script", { model: "demo-local", input: "An alley just after the rain" }, async () => ({
       value: reply,
       output: reply,
     }));
