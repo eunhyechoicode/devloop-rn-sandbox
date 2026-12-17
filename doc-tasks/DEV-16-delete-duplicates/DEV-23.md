@@ -15,7 +15,7 @@ Story: [DEV-16](README.md) · Jira: DEV-23
 
 <!-- what-changed:start -->
 `tools/langfuse-test/src/lib/compare/summaryTable.ts` has one private `costSum` (total, or input plus output when only part is priced), used by `costText` and the TOTAL row. Every output string is unchanged, as the DEV-15 tests show.
-`consoleLogger.ts` and `generation.ts` are unchanged: neither has dead code, and `middleware.ts` keeps its hook list and `use()` by owner decision.
+`consoleLogger.ts` and `generation.ts` are unchanged: neither has dead code, because the hook list in `middleware.ts` uses consoleLogger's hooks. The owner first kept `use()` too; DEV-24 later deleted it as unused and kept the hook list.
 `isNotFound.test.ts` pins that null and undefined throw a TypeError in both modes.
 <!-- what-changed:end -->
 
