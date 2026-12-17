@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": { "correctness": "off" },
+  "rules": {
+    "id-length": ["error", { "min": 2, "exceptions": ["i", "T"] }]
+  }
+}
