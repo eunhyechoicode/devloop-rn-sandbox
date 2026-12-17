@@ -12,3 +12,4 @@ report, and what the reviews found.
 | [DEV-16](DEV-16-delete-duplicates/README.md) | R2: Delete unused code and merge duplicates in langfuse-test | 3 | [#6](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/6) |
 | [DEV-17](DEV-17-descriptive-names/README.md) | R3: Add oxlint and replace single-letter names with descriptive names | 3 | [#7](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/7) |
 | [DEV-18](DEV-18-constants-enums/README.md) | R4: Replace hardcoded values with constants and enums | 4 | [#8](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/8) |
+| [DEV-32](DEV-32-run-step-outcome/README.md) | R4.5: runStep returns what happened, so callers stop recomputing it; remove middleware | 2 | [#9](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/9) |
