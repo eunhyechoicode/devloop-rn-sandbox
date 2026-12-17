@@ -20,7 +20,8 @@ Before the first `up.sh`, `down.sh` says Langfuse is not installed and exits 0;
 `status.sh` says the same and exits 1.
 
 The clone and `.env` live outside this repository (default `~/langfuse`), so secrets are
-never committed.
+never committed. If you point `--dir` at `infra/langfuse` instead, the root `.gitignore`
+ignores everything the scripts write there (`lf-local/`, `lf-local.partial/`, `.env`, `.env.tmp`).
 
 ## Options, version and environment
 

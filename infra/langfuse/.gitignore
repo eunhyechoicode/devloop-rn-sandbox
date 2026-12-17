@@ -1,3 +1,0 @@
-# Langfuse clone and secrets, if LF_DIR is pointed inside this folder.
-lf-local/
-.env
