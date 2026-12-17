@@ -14,10 +14,10 @@ Story: [DEV-19](README.md) · Jira: DEV-35
 ## What changed
 
 <!-- what-changed:start -->
-`sync-datasets.ts` runs each dataset as steps: description, add or update items, archive removed items, the printed line. `gemini-video.ts` moves the render-video step unchanged into `renderVideo`. `runStep` records the success or the error in its own helper and prints its line after the end.
-`generation.ts` no longer starts tracing on import, so `runStep` has a unit test; `smoke.ts` imports the tracing setup first; every script still starts tracing through `runScript`. A new script that uses `generation()` or `runStep()` without `runScript` or `trace` would record nothing.
-The new tests check the outcome, the cost, the error identity, the `step` mark and the output stream. They cannot see whether the observation was updated or how often it was ended, because without tracing the spans are no-ops.
-Review 2 found two differences, both fixed: a spread of a very large change list (now `concat`), and `attrs.metadata` read before the call (now after it). `gemini-text` and `gemini-video` were not run (paid); the `gemini-video.ts` change is one pure move, checked by reading.
+`sync-datasets.ts` runs each dataset as steps: description, add or update items, archive removed items, the printed line. `gemini-video.ts` moves the render-video step into `renderVideo`, unchanged apart from two spaces less indentation. `runStep` records the success or the error in its own helper and prints its line after the end.
+`generation.ts` no longer starts tracing on import, so `runStep` has a unit test. Every current script loads the tracing setup before its first operation: `smoke.ts` and `compare-models.ts` import `otel.ts` directly, and the Gemini and sync scripts reach it through their `runScript` import; `runScript` is what shuts tracing down. Importing `generation.ts` alone no longer starts tracing: without a configured tracer provider, `generation()` and `runStep()` record no spans.
+The new tests check the outcome, the cost, the error identity, the `step` mark and the output stream. They cannot see whether the observation was updated or how often it was ended, because without a tracer provider the spans are no-ops.
+Review 2 found two differences, both fixed: `push(...list)`, which throws `RangeError` on a very large change list (now `concat`), and `attrs.metadata` read before the call (now after it). `gemini-text` and `gemini-video` were not run (paid); the `gemini-video.ts` change is one pure move, checked by reading.
 <!-- what-changed:end -->
 
 ## Review history

@@ -15,7 +15,7 @@ Story: [DEV-19](README.md) · Jira: DEV-36
 
 <!-- what-changed:start -->
 `tools/langfuse-test/.oxlintrc.json`: `max-lines-per-function` is an error at 25 lines; blank lines and comment-only lines are not counted, and a nested function counts inside its parent and on its own. `*.test.ts` is exempt from this rule and from `no-magic-numbers` only. Immediately invoked functions are not checked by default; none exist in `src`.
-Two tests moved next to their modules with unchanged bodies: the Gemini response test to `lib/gemini/geminiTextResult.test.ts`, and the settings-file suffix test to `lib/env/env.test.ts`. 36 tests, same names. The README lint line names the rules and the test exemptions. CI already runs `npm run lint`.
+Two tests moved next to their modules with unchanged bodies: the Gemini response test to `lib/gemini/geminiTextResult.test.ts`, and the settings-file suffix test to `lib/env/env.test.ts`. 36 tests, the same names as before. The README lint line summarizes the rules and the test exemptions in plain words. CI already runs `npm run lint`.
 <!-- what-changed:end -->
 
 ## Review history

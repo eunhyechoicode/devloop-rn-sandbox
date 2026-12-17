@@ -15,7 +15,7 @@ Story: [DEV-19](README.md) · Jira: DEV-34
 
 <!-- what-changed:start -->
 `tools/langfuse-test/src/compare-models.ts`: the main function is a short list of named steps: read the arguments, load and check the dataset, plan the run, print the estimate, stop for a dry run, check tracing, run each model, print the summary, check the export, set the exit code.
-Data moves as parameters and return values with the named types `RunPlan`, `RunRecords` and `ItemSink`. The order of everything observable is unchanged: the dry run, the `--mock` run, the failure path and the error paths gave the same output.
+Data moves as parameters and return values; the shapes shared by several steps are named `RunPlan`, `RunRecords` and `ItemSink`. The dry run, the `--mock` run, the failure path and the error paths gave the same output before and after, once IDs, timings, SDK timestamps and stack frames were masked.
 <!-- what-changed:end -->
 
 ## Review history

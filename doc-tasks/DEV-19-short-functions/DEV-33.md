@@ -15,7 +15,7 @@ Story: [DEV-19](README.md) · Jira: DEV-33
 
 <!-- what-changed:start -->
 `tools/langfuse-test/src/lib/cost/readPriceTable.ts`: `readPriceTable` is split into `parseModelEntry`, `parsePrice`, `nonNegativeNumber` and `isCalendarDay`. Each takes what it needs as parameters.
-`tools/langfuse-test/src/lib/datasets/readDatasetFiles.ts`: split into `parseDatasetFile`, `parseName`, `parseItems`, `parseItem`, `parseCameraMoves`, `nonEmptyText` and `fail`. Every `dataset!` assertion and every `as` cast is gone: each raw value is narrowed once with the type guard in the new shared `src/lib/json/isRecord.ts`.
+`tools/langfuse-test/src/lib/datasets/readDatasetFiles.ts`: split into `parseDatasetFile`, `parseName`, `parseItems`, `parseItem`, `parseCameraMoves`, `nonEmptyText` and `fail`. No `dataset!` assertion and no `as` cast is left in either file. The type guard in the new shared `src/lib/json/isRecord.ts` checks the document, each item and the constraints objects; the lists are checked with `Array.isArray` and the fields with scalar checks.
 Error texts, the order of the checks, and the exported names, types and defaults are unchanged. 45 broken and valid inputs gave the same result with both versions.
 <!-- what-changed:end -->
 
