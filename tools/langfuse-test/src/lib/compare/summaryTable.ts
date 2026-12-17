@@ -1,3 +1,4 @@
+import type { StepOutcome } from "../observe/generation.js";
 import { MILLISECONDS_PER_SECOND } from "../time/millisecondsPerSecond.js";
 
 export type CallRow = {
@@ -12,6 +13,15 @@ export type CallRow = {
 
 const COST_USD_DECIMALS = 6;
 const OUTPUT_PREVIEW_CHARS = 50;
+const ROW_ERROR_MAX_CHARS = 80;
+
+/** The summary row of one call, built from what runStep reported. */
+export function callRow(model: string, scene: string, outcome: StepOutcome<string>): CallRow {
+  const row: CallRow = { model, scene, ms: outcome.ms, usage: outcome.usage, cost: outcome.costDetails };
+  if (outcome.ok) row.text = outcome.value;
+  else row.error = outcome.error instanceof Error ? outcome.error.message.slice(0, ROW_ERROR_MAX_CHARS) : "Error";
+  return row;
+}
 
 /** The total cost, or input plus output when only part of the call was priced. */
 const costSum = (cost: Record<string, number>) => cost.total ?? (cost.input ?? 0) + (cost.output ?? 0);
