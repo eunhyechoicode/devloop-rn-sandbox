@@ -45,6 +45,6 @@ yarn-error.*
 # Covers every state of an install (partial clone, .env.tmp), so no secrets file can be added.
 infra/langfuse/lf-local/
 infra/langfuse/lf-local.partial/
-infra/langfuse/.env
+.env
 infra/langfuse/.env.tmp
 tools/langfuse-test/outputs/
