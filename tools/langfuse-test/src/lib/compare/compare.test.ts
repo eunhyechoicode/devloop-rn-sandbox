@@ -5,6 +5,8 @@ import { parseCompareArgs } from "./parseCompareArgs.js";
 import { runEachModel } from "./runEachModel.js";
 import { runStamp } from "./runStamp.js";
 import { costText, summaryTable } from "./summaryTable.js";
+import { verifyExport } from "./verifyExport.js";
+import { geminiTextResult } from "../gemini/geminiTextResult.js";
 
 const known = ["a", "b", "c"];
 
@@ -22,8 +24,8 @@ test("arguments: dry run by default, --mock or --run, a model subset, refusals",
 });
 
 test("run stamps carry the UTC time, so two runs on one day differ", () => {
-  assert.equal(runStamp(new Date("2026-12-17T13:48:05.123Z")), "20261217T134805Z");
-  assert.notEqual(runStamp(new Date("2026-12-17T09:00:00Z")), runStamp(new Date("2026-12-17T10:00:00Z")));
+  assert.equal(runStamp(new Date("2026-12-17T13:48:05.123Z")), "20261217T134805123Z");
+  assert.notEqual(runStamp(new Date("2026-12-17T13:48:05.123Z")), runStamp(new Date("2026-12-17T13:48:05.124Z")));
 });
 
 test("estimate: priced models summed, an unpriced model listed apart and never counted as 0", () => {
@@ -51,13 +53,47 @@ test("summary: n/a for no cost, partial for half a cost, totals per model with f
   assert.equal(lines[5], "TOTAL u | 1 calls, 0 failed | in 10 | out 20 | n/a");
 });
 
-test("failure accounting: one failing model does not stop the others and is named", async () => {
+test("failure accounting: failed calls, skipped items and a skipped model are named, the rest still run", async () => {
+  const planned = ["i1", "i2", "i3"];
+  const runs: Record<string, { returned: string[]; failedCalls: string[] } | Error> = {
+    ok: { returned: planned, failedCalls: [] },
+    callFails: { returned: ["i1", "i3"], failedCalls: ["i2"] },
+    itemSkipped: { returned: ["i1", "i2"], failedCalls: [] },
+    wholeModelSkipped: { returned: [], failedCalls: [] },
+    throws: new Error("whole run failed"),
+    last: { returned: planned, failedCalls: [] },
+  };
   const ran: string[] = [];
-  const failed = await runEachModel(["a", "b", "c", "d"], async (m) => {
+  const failed = await runEachModel(Object.keys(runs), async (m) => {
     ran.push(m);
-    if (m === "b") throw new Error("whole run failed");
-    return { failedCalls: m === "c" ? 1 : 0 };
+    const r = runs[m];
+    if (r instanceof Error) throw r;
+    return { planned, ...r };
   });
-  assert.deepEqual(ran, ["a", "b", "c", "d"]);
-  assert.deepEqual(failed, ["b", "c"]);
+  assert.deepEqual(ran, Object.keys(runs));
+  assert.deepEqual(failed, ["callFails", "itemSkipped", "wholeModelSkipped", "throws"]);
+});
+
+test("export check: a lost span gives a failed check, a late one is waited for", async () => {
+  assert.deepEqual(await verifyExport(async () => 20, 24, 3, 1), { ok: false, found: 20 });
+  let n = 22;
+  assert.deepEqual(await verifyExport(async () => n++, 24, 5, 1), { ok: true, found: 24 });
+  assert.deepEqual(await verifyExport(async () => 0, 0, 1, 1), { ok: true, found: 0 });
+});
+
+test("gemini responses: usage is kept, also when there is no text or only thinking", () => {
+  const u = { promptTokenCount: 100, candidatesTokenCount: 20, thoughtsTokenCount: 30 };
+  assert.deepEqual(geminiTextResult({ text: " hi ", usageMetadata: u }, "m").usage, { input: 100, output: 50 });
+  const noText: [object, Record<string, number>][] = [
+    [{ text: "", usageMetadata: u }, { input: 100, output: 50 }],
+    [{ usageMetadata: { promptTokenCount: 100, thoughtsTokenCount: 30 } }, { input: 100, output: 30 }],
+    [{ text: "  " }, {}],
+  ];
+  for (const [res, usage] of noText) {
+    assert.throws(() => geminiTextResult(res, "m"), (e: { message: string; usage: unknown }) => {
+      assert.equal(e.message, "No text in response");
+      assert.deepEqual(e.usage, usage);
+      return true;
+    });
+  }
 });

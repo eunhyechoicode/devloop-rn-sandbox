@@ -1,12 +1,19 @@
+/** What one model's run did: the planned item IDs, the ones the runner returned, the failed calls. */
+export type ModelRun = { planned: string[]; returned: string[]; failedCalls: string[] };
+
 /**
- * Run `runOne` for every model in turn. A model that throws, or that reports a failed call, is
- * recorded and the next model still runs. Returns the failed models.
+ * Run `runOne` for every model in turn. A model fails when it throws, has a failed call, or has
+ * items the runner skipped (planned but neither returned nor failed); the next model still runs.
  */
-export async function runEachModel(models: string[], runOne: (model: string) => Promise<{ failedCalls: number }>) {
+export async function runEachModel(models: string[], runOne: (model: string) => Promise<ModelRun>) {
   const failed: string[] = [];
   for (const model of models) {
     try {
-      if ((await runOne(model)).failedCalls > 0) failed.push(model);
+      const r = await runOne(model);
+      const missing = r.planned.filter((id) => !r.returned.includes(id) && !r.failedCalls.includes(id));
+      if (missing.length) console.error(`${model}: ${missing.length} items never ran: ${missing.join(", ")}`);
+      if (r.failedCalls.length) console.error(`${model}: ${r.failedCalls.length} calls failed: ${r.failedCalls.join(", ")}`);
+      if (missing.length || r.failedCalls.length) failed.push(model);
     } catch (error) {
       console.error(`${model}: ${error instanceof Error ? error.message : error}`);
       failed.push(model);

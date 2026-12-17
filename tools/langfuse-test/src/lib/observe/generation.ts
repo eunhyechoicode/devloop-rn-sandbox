@@ -24,7 +24,10 @@ export async function generation<T>(
     notify({ name, ms: Date.now() - started });
     return r.value;
   } catch (error) {
-    g.update({ level: "ERROR", statusMessage: errorText(error) });
+    // A billed call can still fail (e.g. no text): keep whatever usage the error carries.
+    const usage = (error as { usage?: Record<string, number> })?.usage;
+    const costDetails = costFromUsage(price, usage);
+    g.update({ level: "ERROR", statusMessage: errorText(error), usageDetails: usage, ...(costDetails && { costDetails }) });
     notify({ name, ms: Date.now() - started, error });
     if (error instanceof Error) Object.assign(error, { step: name }); // trace() reports which step failed
     throw error;
