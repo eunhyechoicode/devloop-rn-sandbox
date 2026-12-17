@@ -1,9 +1,9 @@
 <!-- devloop-doc story=DEV-1 pr=1 tasks=2 -->
-# DEV-1 · Add local Langfuse on swe3 and a Gemini tracing test harness (PR #1 review)
+# DEV-1 · Add local Langfuse and a Gemini tracing test harness (PR #1 review)
 
 | Item | Value |
 |---|---|
-| Jira | [DEV-1](https://themantastory.atlassian.net/browse/DEV-1) |
+| Jira | DEV-1 |
 | Pull request | [#1](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/1) |
 | Branch | `infra/langfuse-local-install` |
 | Base commit | [`30018c4`](https://github.com/eunhyechoicode/devloop-rn-sandbox/commit/30018c46edace52a5505d57854e9702b0ebdd013) |
@@ -33,10 +33,10 @@ PR #1 was written outside the devloop loop; the user asked for the usual review 
 
 | Where | Review | Severity | Finding | Outcome |
 |---|---|---|---|---|
-| [DEV-2](DEV-2.md) | Review 1 on `eb18e5e` | blocker | infra/langfuse/up.sh:19 (also down.sh:9, status.sh:9, README.md:54) — HOME, and therefore LF_DIR=$HOME/langfuse, is taken from the caller. The rule does not force -H, and the stock macOS sudoers keeps HOME (env_keep "HOME MAIL"). swe3 can run the allowed command without -H (or with HOME set to it... | fixed; both reviews passed on `478e131` |
-| [DEV-2](DEV-2.md) | Review 1 on `eb18e5e` | blocker | infra/langfuse/up.sh:1 (also up.sh:17-20, down.sh:1,8-10, status.sh:1,8-10) — `#!/usr/bin/env bash`, `exec env`, `bash "$0"` and `$(id -un)` are all looked up in the PATH that exists before the script sets its own. macOS sudoers sets no secure_path, so sudo passes swe3's PATH through; a fake `bas... | fixed; both reviews passed on `478e131` |
+| [DEV-2](DEV-2.md) | Review 1 on `eb18e5e` | blocker | infra/langfuse/up.sh:19 (also down.sh:9, status.sh:9, README.md:54) — HOME, and therefore LF_DIR=$HOME/langfuse, is taken from the caller. The rule does not force -H, and the stock macOS sudoers keeps HOME (env_keep "HOME MAIL"). dev-user can run the allowed command without -H (or with HOME set to it... | fixed; both reviews passed on `478e131` |
+| [DEV-2](DEV-2.md) | Review 1 on `eb18e5e` | blocker | infra/langfuse/up.sh:1 (also up.sh:17-20, down.sh:1,8-10, status.sh:1,8-10) — `#!/usr/bin/env bash`, `exec env`, `bash "$0"` and `$(id -un)` are all looked up in the PATH that exists before the script sets its own. macOS sudoers sets no secure_path, so sudo passes dev-user's PATH through; a fake `bas... | fixed; both reviews passed on `478e131` |
 | [DEV-2](DEV-2.md) | Review 1 on `eb18e5e` | nit | infra/langfuse/up.sh:41-68 — Not re-runnable after an interrupted first run: if it stops after git clone and before .env is complete, every later run exits "has no .env" (or reuses a partial .env). A failing `$(openssl ...)` inside the heredoc also does not trigger set -e and writes an empty secret. | fixed; both reviews passed on `478e131` |
-| [DEV-2](DEV-2.md) | Review 1 on `eb18e5e` | nit | infra/langfuse/status.sh:22 — The log filter drops only keyword lines; a connection URL such as postgresql://postgres:<pw>@... or redis://:<pw>@... passes through to swe3. | fixed; both reviews passed on `478e131` |
+| [DEV-2](DEV-2.md) | Review 1 on `eb18e5e` | nit | infra/langfuse/status.sh:22 — The log filter drops only keyword lines; a connection URL such as postgresql://postgres:<pw>@... or redis://:<pw>@... passes through to dev-user. | fixed; both reviews passed on `478e131` |
 | [DEV-2](DEV-2.md) | Review 1 on `eb18e5e` | nit | infra/langfuse/status.sh:18 (also down.sh:15) — Before install, both stop with a raw `cd` error. | fixed; both reviews passed on `478e131` |
 | [DEV-2](DEV-2.md) | Review 1 on `eb18e5e` | nit | infra/langfuse/up.sh:65-68 — A different LF_VERSION on a later run is silently ignored (the old clone and .env are reused). | fixed; both reviews passed on `478e131` |
 | [DEV-2](DEV-2.md) | Review 1 on `9b4f58d` | nit | infra/langfuse/.gitignore:1 — The comment still names LF_DIR (now --dir), and lf-local.partial/ and .env.tmp are not ignored. | noted; did not block |
@@ -54,7 +54,7 @@ PR #1 was written outside the devloop loop; the user asked for the usual review 
 | pull request | Final review on `478e131` | nit | tools/langfuse-test/README.md:16 — `GEMINI_API_KEY=...            # needed from step 3 on`: `readEnvFile` does not strip a trailing comment, so a copied line gives a key that ends in the comment. | noted; did not block |
 | pull request | Final review on `478e131` | nit | tools/langfuse-test/src/lib/env/env.ts:12 — only `LANGFUSE_*` is dropped from the shell, so a shell `GEMINI_API_KEY` is used for paid calls when the settings file has none, although the README says the scripts read only that file. | noted; did not block |
 | pull request | Final review on `478e131` | nit | tools/langfuse-test/src/lib/output/mediaField.ts:5 — `LF_MEDIA_MAX_BYTES=10MiB` parses to NaN and `bytes > NaN` is false, so every video is uploaded. | noted; did not block |
-| pull request | Final review on `478e131` | nit | infra/langfuse/README.md:115 — ownership is required for the script copies and `/usr/local/bin` only; a parent folder writable by `swe3` (or a `docker` symlink target) would allow a swap. | noted; did not block |
+| pull request | Final review on `478e131` | nit | infra/langfuse/README.md:115 — ownership is required for the script copies and `/usr/local/bin` only; a parent folder writable by `dev-user` (or a `docker` symlink target) would allow a swap. | noted; did not block |
 | pull request | Final review on `478e131` | nit | infra/langfuse/up.sh:170 — the port check compares two `grep -c` counts; it relies on the earlier `config --quiet` and the two `grep -q` lines to rule out 0 = 0. | noted; did not block |
 
 ## Pull request

@@ -1,7 +1,7 @@
 <!-- devloop-doc story=DEV-1 task=DEV-3 -->
 # DEV-3 · Review tools/langfuse-test: Langfuse + Gemini TypeScript test harness and root tsconfig exclude
 
-Story: [DEV-1](README.md) · Jira: [DEV-3](https://themantastory.atlassian.net/browse/DEV-3)
+Story: [DEV-1](README.md) · Jira: DEV-3
 
 | Item | Value |
 |---|---|
@@ -15,7 +15,7 @@ Story: [DEV-1](README.md) · Jira: [DEV-3](https://themantastory.atlassian.net/b
 
 <!-- what-changed:start -->
 `tools/langfuse-test` is a separate TypeScript package (its own `package.json`, `tsconfig.json`, `npm run typecheck`) with four scripts: `smoke` (one mock generation, no model cost), `sync-prompts` (pushes `prompts/*.yaml` to Langfuse only when changed), `gemini-text` and `gemini-video` (paid, traced, video saved under the git-ignored `outputs/`).
-`src/lib/env/env.ts` reads only `~/.config/youstory/langfuse-local.env` (or `LF_TEST_ENV_FILE`) and first drops the shell's `LANGFUSE_*` and `GEMINI_*`, so the key, models and video settings come only from that file. `LF_MEDIA_MAX_BYTES` must be a whole number of bytes; a bad value stops `gemini-video` when the module loads, before any paid call. The README example puts its comment on its own line, because `readEnvFile` keeps a trailing `# ...` in the value.
+`src/lib/env/env.ts` reads only `~/.config/langfuse-test/langfuse-local.env` (or `LF_TEST_ENV_FILE`) and first drops the shell's `LANGFUSE_*` and `GEMINI_*`, so the key, models and video settings come only from that file. `LF_MEDIA_MAX_BYTES` must be a whole number of bytes; a bad value stops `gemini-video` when the module loads, before any paid call. The README example puts its comment on its own line, because `readEnvFile` keeps a trailing `# ...` in the value.
 The root `tsconfig.json` `exclude` keeps Expo's defaults (`node_modules`, `babel.config.js`, `metro.config.js`, `jest.config.js`, `android`, `ios`) and adds `tools`, so the root `npm run typecheck` does not compile the harness.
 Still open from review (not fixed): `isSamePrompt.ts` treats an extra remote label as a change, `findLatestPrompt.ts` reads `ENOTFOUND` as "not found", and `runScript.ts` leaves a failed flush unhandled.
 <!-- what-changed:end -->

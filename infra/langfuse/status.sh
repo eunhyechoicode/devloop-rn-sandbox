@@ -54,7 +54,7 @@ case "$LF_DIR" in
   *) echo "ERROR: --dir must be an absolute path" >&2; exit 2 ;;
 esac
 
-# Callers such as "sudo -u manta" may start us in a folder we cannot read.
+# Callers such as "sudo -u docker-user" may start us in a folder we cannot read.
 cd "$HOME"
 
 SRC="$LF_DIR/lf-local"

@@ -54,7 +54,7 @@ Changes compared with the doc:
 
 Docker with Compose v2, git, openssl, curl, found in the fixed `PATH` above (Docker Desktop
 links `docker` into `/usr/local/bin`). The account that runs the scripts must be able to use
-the Docker daemon (on swe3: the `manta` account, which runs Docker Desktop).
+the Docker daemon (for example the account that runs Docker Desktop on a shared Mac).
 
 ## Usage
 
@@ -66,58 +66,61 @@ Then open the web UI through an SSH tunnel from your own machine and create the 
 user there:
 
 ```bash
-ssh -L 3000:127.0.0.1:3000 swe3
+ssh -L 3000:127.0.0.1:3000 <dev-host>
 ```
 
 Open http://localhost:3000. Project API keys are created in the UI; they are not part of
 this setup.
 
-## swe3: running the scripts from the `swe3` account
+## Shared Mac: running the scripts from another account
 
-On swe3, Docker Desktop runs under `manta`, so only `manta` can talk to Docker. To let `swe3`
-start, stop and inspect Langfuse without any other `manta` rights, `manta` installs root-owned
+The account names below are placeholders: `docker-user` runs Docker Desktop, `dev-user` should
+be able to start, stop and inspect Langfuse. Replace both with your own account names.
+
+When Docker Desktop runs under `docker-user`, only `docker-user` can talk to Docker. To let `dev-user`
+start, stop and inspect Langfuse without any other `docker-user` rights, `docker-user` installs root-owned
 copies of the scripts and a narrow sudo rule:
 
 ```text
-# /etc/sudoers.d/langfuse  (no arguments allowed, so "down.sh --volumes" stays manta-only)
+# /etc/sudoers.d/langfuse  (no arguments allowed, so "down.sh --volumes" stays docker-user-only)
 Cmnd_Alias LANGFUSE_SCRIPTS = /usr/local/libexec/langfuse/up.sh, /usr/local/libexec/langfuse/down.sh, /usr/local/libexec/langfuse/status.sh
 Defaults!LANGFUSE_SCRIPTS env_reset
 Defaults!LANGFUSE_SCRIPTS always_set_home
 Defaults!LANGFUSE_SCRIPTS secure_path="/usr/bin:/bin:/usr/sbin:/sbin"
-swe3 ALL=(manta) NOPASSWD: /usr/local/libexec/langfuse/up.sh "", /usr/local/libexec/langfuse/down.sh "", /usr/local/libexec/langfuse/status.sh ""
+dev-user ALL=(docker-user) NOPASSWD: /usr/local/libexec/langfuse/up.sh "", /usr/local/libexec/langfuse/down.sh "", /usr/local/libexec/langfuse/status.sh ""
 ```
 
 What the `Defaults!` lines do, for these three commands only:
 
-- `env_reset`: sudo passes only a small fixed set of variables to `manta`, not `swe3`'s
+- `env_reset`: sudo passes only a small fixed set of variables to `docker-user`, not `dev-user`'s
   environment (no `BASH_ENV`, exported functions, `LANGFUSE_*`, `DOCKER_HOST`, ...).
-- `always_set_home`: `HOME` is `manta`'s home even without `-H`. The stock macOS sudoers keeps
-  `HOME` (`env_keep += "HOME MAIL"`), which would otherwise pass `swe3`'s home through.
-- `secure_path`: the `PATH` sudo uses to start the command is a fixed system one, not `swe3`'s,
-  so no program from a folder `swe3` controls runs before the script sets its own `PATH`.
+- `always_set_home`: `HOME` is `docker-user`'s home even without `-H`. The stock macOS sudoers keeps
+  `HOME` (`env_keep += "HOME MAIL"`), which would otherwise pass `dev-user`'s home through.
+- `secure_path`: the `PATH` sudo uses to start the command is a fixed system one, not `dev-user`'s,
+  so no program from a folder `dev-user` controls runs before the script sets its own `PATH`.
 
 The scripts do not rely on these lines alone: they use `#!/bin/bash`, call `/usr/bin/env`,
 `/bin/bash` and `/usr/bin/id` by absolute path, start again with an empty environment, set
 their own `PATH`, and take `HOME` from the account record. Check the file with
 `sudo visudo -cf /etc/sudoers.d/langfuse` before relying on it.
 
-Then, from `swe3`:
+Then, from `dev-user`:
 
 ```bash
-sudo -u manta /usr/local/libexec/langfuse/up.sh
-sudo -u manta /usr/local/libexec/langfuse/status.sh
-sudo -u manta /usr/local/libexec/langfuse/down.sh
+sudo -u docker-user /usr/local/libexec/langfuse/up.sh
+sudo -u docker-user /usr/local/libexec/langfuse/status.sh
+sudo -u docker-user /usr/local/libexec/langfuse/down.sh
 ```
 
-These always use `manta`'s `~/langfuse` and the default release; the folder and version
+These always use `docker-user`'s `~/langfuse` and the default release; the folder and version
 options are not available through sudo.
 
-The copies must stay root-owned and not writable by `swe3`; otherwise `swe3` could change them
-and run anything as `manta`. The same holds for every folder on the path to them
+The copies must stay root-owned and not writable by `dev-user`; otherwise `dev-user` could change them
+and run anything as `docker-user`. The same holds for every folder on the path to them
 (`/`, `/usr`, `/usr/local`, `/usr/local/libexec`, `/usr/local/libexec/langfuse`): a folder
-`swe3` can write lets it rename the copy away and put its own file in its place. It also
+`dev-user` can write lets it rename the copy away and put its own file in its place. It also
 holds for `docker` and everything else the scripts run from their `PATH`: `/usr/local/bin`,
 the folders above it, and, because Docker Desktop installs `/usr/local/bin/docker` as a
 symlink, the symlink's target and every folder on the way to it (check with
 `ls -ld` on each folder and `readlink -f /usr/local/bin/docker`). After changing the scripts
-here, `manta` copies them again.
+here, `docker-user` copies them again.
