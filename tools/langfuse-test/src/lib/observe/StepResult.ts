@@ -5,5 +5,7 @@ export type StepResult<T> = {
   /** Recorded as the generation's output in Langfuse. */
   output: unknown;
   usage?: Record<string, number>;
+  /** Cost in USD (Langfuse `costDetails`). When left out, `generation()` derives it from the price table. */
+  costDetails?: Record<string, number>;
   metadata?: Record<string, unknown>;
 };

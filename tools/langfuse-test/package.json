@@ -8,7 +8,8 @@
     "sync-prompts": "tsx src/sync-prompts.ts",
     "gemini-text": "tsx src/gemini-text.ts",
     "gemini-video": "tsx src/gemini-video.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test 'src/**/*.test.ts'"
   },
   "engines": {
     "node": ">=22"

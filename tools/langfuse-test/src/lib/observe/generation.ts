@@ -1,5 +1,7 @@
 import "../langfuse/otel.js";
 import { startObservation, type LangfuseGenerationAttributes } from "@langfuse/tracing";
+import { costFromUsage } from "../cost/costFromUsage.js";
+import { modelPrice } from "../cost/modelPrice.js";
 import { notify } from "./middleware.js";
 import type { StepResult } from "./StepResult.js";
 
@@ -14,7 +16,9 @@ export async function generation<T>(
   try {
     const r = await call();
     const metadata = { ...attrs.metadata, ...r.metadata };
-    g.update({ output: r.output, usageDetails: r.usage, metadata });
+    // No price or no token counts: no costDetails at all, never a cost of 0.
+    const costDetails = r.costDetails ?? costFromUsage(modelPrice(attrs.model), r.usage);
+    g.update({ output: r.output, usageDetails: r.usage, ...(costDetails && { costDetails }), metadata });
     notify({ name, ms: Date.now() - started });
     return r.value;
   } catch (error) {
