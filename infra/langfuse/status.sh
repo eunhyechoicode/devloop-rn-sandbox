@@ -9,6 +9,9 @@ if [ -z "${LF_CLEAN_ENV:-}" ]; then
     LF_DIR="${LF_DIR:-$HOME/langfuse}" bash "$0" "$@"
 fi
 
+# Callers such as "sudo -u manta" may start us in a folder we cannot read.
+cd "$HOME"
+
 cd "${LF_DIR:-$HOME/langfuse}/lf-local"
 docker compose -f compose.local.yml ps
 echo
