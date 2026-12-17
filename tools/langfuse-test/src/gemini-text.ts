@@ -6,9 +6,9 @@ import { generation } from "./lib/observe/generation.js";
 import { runScript } from "./lib/observe/runScript.js";
 import { trace } from "./lib/observe/trace.js";
 import { getPrompt } from "./lib/prompts/getPrompt.js";
+import { SCENE, SHOT_ID } from "./sampleShot.js";
 
-const SCENE = "An alley just after the rain. A figure holding a red umbrella stops in front of a puddle.";
-const input = { scene: SCENE, shot_id: "sh012", run_id: randomUUID() };
+const input = { scene: SCENE, shot_id: SHOT_ID, run_id: randomUUID() };
 
 runScript(() =>
   trace("shot-gemini-text", { tags: ["gemini-text"], input }, async () => {

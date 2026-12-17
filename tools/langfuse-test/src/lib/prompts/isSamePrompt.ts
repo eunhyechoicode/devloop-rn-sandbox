@@ -1,4 +1,5 @@
 import { stableJson as stable } from "../json/stableJson.js";
+import { PromptLabel } from "./PromptLabel.js";
 import type { PromptFile } from "./readPromptFiles.js";
 
 type Remote = { prompt: string; config: unknown; labels: string[] };
@@ -13,4 +14,4 @@ export function isSamePrompt(file: PromptFile, remote: Remote): boolean {
 }
 
 // "latest" is managed by Langfuse, so it never counts as a difference.
-const labelKey = (labels: string[]) => labels.filter((label) => label !== "latest").sort().join();
+const labelKey = (labels: string[]) => labels.filter((label) => label !== PromptLabel.Latest).sort().join();

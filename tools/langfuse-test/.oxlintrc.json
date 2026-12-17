@@ -2,6 +2,13 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "categories": { "correctness": "off" },
   "rules": {
-    "id-length": ["error", { "min": 2, "exceptions": ["i", "T"] }]
-  }
+    "id-length": ["error", { "min": 2, "exceptions": ["i", "T"] }],
+    "no-magic-numbers": ["error", { "ignore": [0, 1], "ignoreEnums": true, "detectObjects": true }]
+  },
+  "overrides": [
+    {
+      "files": ["**/*.test.ts"],
+      "rules": { "no-magic-numbers": "off" }
+    }
+  ]
 }

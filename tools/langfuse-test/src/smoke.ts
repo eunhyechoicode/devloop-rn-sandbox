@@ -2,9 +2,10 @@
 import { generation } from "./lib/observe/generation.js";
 import { runScript } from "./lib/observe/runScript.js";
 import { trace } from "./lib/observe/trace.js";
+import { SHOT_ID } from "./sampleShot.js";
 
 runScript(() =>
-  trace("shot-smoke", { tags: ["demo"], input: { shot_id: "sh012" } }, async () => {
+  trace("shot-smoke", { tags: ["demo"], input: { shot_id: SHOT_ID } }, async () => {
     const reply = "A shop sign is reflected in the puddle.";
     await generation("mock-script", { model: "demo-local", input: "An alley just after the rain" }, async () => ({
       value: reply,
