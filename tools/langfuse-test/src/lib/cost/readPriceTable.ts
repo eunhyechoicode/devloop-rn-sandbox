@@ -16,10 +16,13 @@ export function readPriceTable(path = PRICE_TABLE): ModelEntry[] {
   const seen = new Set<string>();
   return doc.models.map((raw: Record<string, unknown>, i: number) => {
     const where = `${path}: models[${i}]`;
-    if (typeof raw?.id !== "string" || !raw.id) throw new Error(`${where}: id is missing`);
+    if (typeof raw?.id !== "string" || !raw.id || raw.id.trim() !== raw.id) {
+      throw new Error(`${where}: id must be a non-empty string without outer spaces`);
+    }
     if (seen.has(raw.id)) throw new Error(`${where}: duplicate id ${raw.id}`);
     seen.add(raw.id);
-    const entry: ModelEntry = { id: raw.id, role: typeof raw.role === "string" ? raw.role : "" };
+    if (typeof raw.role !== "string" || !raw.role.trim()) throw new Error(`${where}: role must not be blank`);
+    const entry: ModelEntry = { id: raw.id, role: raw.role };
     if (raw.price == null) return entry;
     const p = raw.price as Record<string, unknown>;
     const usd = (key: string) => {
@@ -27,7 +30,12 @@ export function readPriceTable(path = PRICE_TABLE): ModelEntry[] {
       if (typeof v !== "number" || !Number.isFinite(v) || v < 0) throw new Error(`${where}: price.${key} must be a number >= 0`);
       return v;
     };
-    if (typeof p.checked !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(p.checked)) {
+    // A real calendar day: "2026-02-30" is rejected because Date would roll it into March.
+    const isDay = (s: string) => {
+      const t = Date.parse(`${s}T00:00:00Z`);
+      return /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(t) && new Date(t).toISOString().startsWith(s);
+    };
+    if (typeof p.checked !== "string" || !isDay(p.checked)) {
       throw new Error(`${where}: price.checked must be a date like "2026-12-17"`);
     }
     entry.price = { inputUsdPer1M: usd("input_usd_per_1m"), outputUsdPer1M: usd("output_usd_per_1m"), checked: p.checked };

@@ -39,20 +39,31 @@ test("prices are read as numbers with the checked date", () => {
 
 test("bad tables are rejected", () => {
   assert.throws(() => readPriceTable(table("models: []\n")), /no models/);
-  assert.throws(() => readPriceTable(table("models:\n  - role: r\n")), /id is missing/);
-  assert.throws(() => readPriceTable(table("models:\n  - id: a\n  - id: a\n")), /duplicate id a/);
+  assert.throws(() => readPriceTable(table("models:\n  - role: r\n")), /id must be a non-empty string/);
+  assert.throws(() => readPriceTable(table('models:\n  - id: ""\n    role: r\n')), /id must be a non-empty string/);
+  assert.throws(() => readPriceTable(table('models:\n  - id: " a"\n    role: r\n')), /without outer spaces/);
+  assert.throws(() => readPriceTable(table("models:\n  - id: a\n")), /role must not be blank/);
+  assert.throws(() => readPriceTable(table('models:\n  - id: a\n    role: "  "\n')), /role must not be blank/);
+  assert.throws(() => readPriceTable(table("models:\n  - id: a\n    role: r\n  - id: a\n    role: r\n")), /duplicate id a/);
   assert.throws(
-    () => readPriceTable(table('models:\n  - id: a\n    price: { input_usd_per_1m: "1", output_usd_per_1m: 2, checked: "2026-12-17" }\n')),
+    () => readPriceTable(table('models:\n  - id: a\n    role: r\n    price: { input_usd_per_1m: "1", output_usd_per_1m: 2, checked: "2026-12-17" }\n')),
     /input_usd_per_1m must be a number/,
   );
   assert.throws(
-    () => readPriceTable(table('models:\n  - id: a\n    price: { input_usd_per_1m: 1, output_usd_per_1m: -2, checked: "2026-12-17" }\n')),
+    () => readPriceTable(table('models:\n  - id: a\n    role: r\n    price: { input_usd_per_1m: 1, output_usd_per_1m: -2, checked: "2026-12-17" }\n')),
     /output_usd_per_1m must be a number/,
   );
   assert.throws(
-    () => readPriceTable(table("models:\n  - id: a\n    price: { input_usd_per_1m: 1, output_usd_per_1m: 2 }\n")),
+    () => readPriceTable(table("models:\n  - id: a\n    role: r\n    price: { input_usd_per_1m: 1, output_usd_per_1m: 2 }\n")),
     /checked must be a date/,
   );
+  for (const day of ["2026-02-30", "2026-13-01", "2026-00-10", "2026-4-1"]) {
+    assert.throws(
+      () => readPriceTable(table(`models:\n  - id: a\n    role: r\n    price: { input_usd_per_1m: 1, output_usd_per_1m: 2, checked: "${day}" }\n`)),
+      /checked must be a date/,
+      day,
+    );
+  }
 });
 
 test("modelPrice looks models up in the committed table", () => {

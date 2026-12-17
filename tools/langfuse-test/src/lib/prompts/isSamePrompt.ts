@@ -1,3 +1,4 @@
+import { stableJson as stable } from "../json/stableJson.js";
 import type { PromptFile } from "./readPromptFiles.js";
 
 type Remote = { prompt: string; config: unknown; labels: string[] };
@@ -13,9 +14,3 @@ export function isSamePrompt(file: PromptFile, remote: Remote): boolean {
 
 // "latest" is managed by Langfuse, so it never counts as a difference.
 const labelKey = (labels: string[]) => labels.filter((l) => l !== "latest").sort().join();
-
-/** JSON with object keys sorted at every depth, so key order never counts as a difference. */
-const stable = (value: unknown) =>
-  JSON.stringify(value, (_key, v) =>
-    v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v,
-  );

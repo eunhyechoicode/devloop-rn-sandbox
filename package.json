@@ -30,7 +30,7 @@
     "preset": "jest-expo",
     "testPathIgnorePatterns": [
       "/node_modules/",
-      "/tools/"
+      "<rootDir>/tools/"
     ]
   }
 }
