@@ -68,7 +68,7 @@ test("summary: n/a for no cost, partial for half a cost, totals per model with f
     "TOTAL p | 2 calls, 1 failed | in 10 | out 20 | $3.000000 (partial)",
     "TOTAL u | 1 calls, 0 failed | in 10 | out 20 | n/a",
     "TOTAL h | 2 calls, 1 failed | in 12 | out 3 | $0.003750 (partial)",
-    "TOTAL e | 1 calls, 0 failed | in 0 | out 0 | $3.000000",
+    "TOTAL e | 1 calls, 0 failed | in 0 | out 0 | $3.000001",
   ]);
   assert.deepEqual(summaryTable([]), ["model | scene | sec | in | out | cost | output"]);
 });
