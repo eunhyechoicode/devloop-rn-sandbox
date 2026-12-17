@@ -42,27 +42,35 @@ test("a valid file is read with typed fields", () => {
   });
 });
 
-test("bad files are rejected", () => {
-  const bad: [string, RegExp][] = [
-    [file(item(), "name: Bad Name\ndescription: d\n"), /name must be/],
-    [file(item(), "name: t\n"), /description must be/],
-    ["name: t\ndescription: d\nitems: []\n", /items must be a non-empty list/],
-    [file(item() + item()), /duplicate item id a1/],
-    [file("  - id: A 1\n    scene: s\n    constraints: { colour: red, action: a, camera_moves: 1 }\n"), /id must be/],
-    [file("  - id: a1\n    scene: ' s'\n    constraints: { colour: red, action: a, camera_moves: 1 }\n"), /scene must be/],
-    [file("  - id: a1\n    scene: s\n"), /constraints is missing/],
-    [file("  - id: a1\n    scene: s\n    constraints: { colour: '', action: a, camera_moves: 1 }\n"), /colour must be/],
-    [file("  - id: a1\n    scene: s\n    constraints: { colour: red, camera_moves: 1 }\n"), /action must be/],
-    [file("  - id: a1\n    scene: s\n    constraints: { colour: red, action: a, camera_moves: 0 }\n"), /camera_moves must be/],
-    [file("  - id: a1\n    scene: s\n    constraints: { colour: red, action: a, camera_moves: 1.5 }\n"), /camera_moves must be/],
+test("bad files are rejected with the exact message", () => {
+  const c = (body: string) => file(`  - id: a1\n    scene: s\n    constraints: { ${body} }\n`);
+  const bad: [string, string][] = [
+    [file(item(), "name: Bad Name\ndescription: d\n"), "name must be lowercase letters, digits and dashes"],
+    ["", "name must be lowercase letters, digits and dashes"],
+    [file(item(), "name: t\n"), "description must be a non-empty string without outer spaces"],
+    ["name: t\ndescription: d\nitems: []\n", "items must be a non-empty list"],
+    ["name: t\ndescription: d\n", "items must be a non-empty list"],
+    [file(item() + item()), "duplicate item id a1"],
+    [file("  - id: A 1\n    scene: s\n    constraints: { colour: red, action: a, camera_moves: 1 }\n"), "items[0].id must be lowercase letters, digits and dashes"],
+    [file("  - id: a1\n    scene: ' s'\n    constraints: { colour: red, action: a, camera_moves: 1 }\n"), "items[0].scene must be a non-empty string without outer spaces"],
+    [file("  - id: a1\n    scene: s\n"), "items[0].constraints is missing"],
+    [file(item() + "  - id: b1\n    scene: s\n"), "items[1].constraints is missing"],
+    [c("colour: '', action: a, camera_moves: 1"), "items[0].constraints.colour must be a non-empty string without outer spaces"],
+    [c("colour: red, camera_moves: 1"), "items[0].constraints.action must be a non-empty string without outer spaces"],
+    [c("colour: red, action: a, camera_moves: 0"), "items[0].constraints.camera_moves must be a whole number >= 1"],
+    [c("colour: red, action: a, camera_moves: 1.5"), "items[0].constraints.camera_moves must be a whole number >= 1"],
+    // camera_moves is checked before scene and colour, so it is named first.
+    [file("  - id: a1\n    constraints: { camera_moves: 0 }\n"), "items[0].constraints.camera_moves must be a whole number >= 1"],
+    // items are checked before description.
+    ["name: t\nitems: []\n", "items must be a non-empty list"],
   ];
-  for (const [yaml, error] of bad) assert.throws(() => readDatasetFiles(folder(yaml)), error, yaml);
+  for (const [yaml, message] of bad) assert.throws(() => readDatasetFiles(folder(yaml)), { message: `d.yaml: ${message}` }, yaml);
 });
 
 test("two files with the same dataset name are refused, naming both files", () => {
   const dir = folder(file(item()));
   writeFileSync(join(dir, "e.yaml"), file(item().replace("a1", "b1")));
-  assert.throws(() => readDatasetFiles(dir), /e\.yaml: dataset name t is also used by d\.yaml/);
+  assert.throws(() => readDatasetFiles(dir), { message: "e.yaml: dataset name t is also used by d.yaml" });
 });
 
 test("the server item id starts with the dataset name, so test and real datasets never share items", () => {
