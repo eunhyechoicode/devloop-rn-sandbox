@@ -34,7 +34,8 @@ npm run sync-prompts   # 2. push prompts/*.yaml to Langfuse, only when changed (
 npm run gemini-text    # 3. staging prompt → Gemini text model, traced with prompt version
 npm run gemini-video   # 4. Gemini writes a video prompt → Gemini Omni 360p video (paid)
 npm test               # unit tests of the harness (node:test, no network)
-npm run lint           # oxlint: no one-letter names (id-length)
+npm run lint           # oxlint: no one-letter names, no unnamed numbers, functions of at most 25 lines;
+                       # *.test.ts may use plain numbers and longer functions (one-letter names still fail)
 ```
 
 - `prompts/` is the source of truth for fixed prompts. Edit the YAML and re-run

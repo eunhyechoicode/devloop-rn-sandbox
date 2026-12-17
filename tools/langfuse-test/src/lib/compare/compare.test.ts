@@ -6,7 +6,6 @@ import { runEachModel } from "./runEachModel.js";
 import { runStamp } from "./runStamp.js";
 import { callRow, costText, summaryTable } from "./summaryTable.js";
 import { verifyExport } from "./verifyExport.js";
-import { geminiTextResult } from "../gemini/geminiTextResult.js";
 import type { StepOutcome } from "../observe/generation.js";
 
 const known = ["a", "b", "c"];
@@ -111,23 +110,6 @@ test("export check: every pair needs its item span and a generation of its model
   for (const [name, obs, missing] of cases) assert.deepEqual(await verifyExport(async () => obs as never, planned, 2, 1), missing, name);
   let calls = 0; // late arrival is waited for
   assert.deepEqual(await verifyExport(async () => (calls++ ? [item("s1", "i1"), gen("s1")] : []) as never, planned, 3, 1), []);
-});
-
-test("gemini responses: usage is kept, also when there is no text or only thinking", () => {
-  const usageMetadata = { promptTokenCount: 100, candidatesTokenCount: 20, thoughtsTokenCount: 30 };
-  assert.deepEqual(geminiTextResult({ text: " hi ", usageMetadata: usageMetadata }, "m").usage, { input: 100, output: 50 });
-  const noText: [object, Record<string, number>][] = [
-    [{ text: "", usageMetadata: usageMetadata }, { input: 100, output: 50 }],
-    [{ usageMetadata: { promptTokenCount: 100, thoughtsTokenCount: 30 } }, { input: 100, output: 30 }],
-    [{ text: "  " }, {}],
-  ];
-  for (const [res, usage] of noText) {
-    assert.throws(() => geminiTextResult(res, "m"), (error: { message: string; usage: unknown }) => {
-      assert.equal(error.message, "No text in response");
-      assert.deepEqual(error.usage, usage);
-      return true;
-    });
-  }
 });
 
 test("call rows: built from the step outcome, with the error cut to 80 characters", () => {

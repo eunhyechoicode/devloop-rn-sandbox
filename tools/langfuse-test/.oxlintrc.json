@@ -3,12 +3,13 @@
   "categories": { "correctness": "off" },
   "rules": {
     "id-length": ["error", { "min": 2, "exceptions": ["i", "T"] }],
-    "no-magic-numbers": ["error", { "ignore": [0, 1], "ignoreEnums": true, "detectObjects": true }]
+    "no-magic-numbers": ["error", { "ignore": [0, 1], "ignoreEnums": true, "detectObjects": true }],
+    "max-lines-per-function": ["error", { "max": 25, "skipBlankLines": true, "skipComments": true }]
   },
   "overrides": [
     {
       "files": ["**/*.test.ts"],
-      "rules": { "no-magic-numbers": "off" }
+      "rules": { "no-magic-numbers": "off", "max-lines-per-function": "off" }
     }
   ]
 }
