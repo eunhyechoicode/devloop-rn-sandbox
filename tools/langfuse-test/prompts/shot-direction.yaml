@@ -1,0 +1,12 @@
+# Fixed prompt. Edit here and run `npm run sync-prompts`; do not edit it in the Langfuse UI.
+name: shot-direction
+type: text
+labels: [staging]
+config:
+  schema_version: 1
+  duration_seconds: 5
+commit_message: Preserve color and motion for a five-second shot
+prompt: |
+  주어진 색과 인물 동작을 유지한다.
+  카메라 동작 하나를 포함한 5초 샷을 두 문장으로 써라.
+  장면 {{scene}}
