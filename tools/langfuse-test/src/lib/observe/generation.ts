@@ -15,8 +15,8 @@ export type StepOutcome<T> = {
 
 /**
  * One model call inside a trace: start → record the result or the error → end → print one line.
- * A failed call does not throw: it comes back as an outcome with `ok: false`. Only a broken price
- * table throws, before the observation starts and before any paid request.
+ * A failed call does not throw: it comes back as an outcome with `ok: false`. A broken price table
+ * still throws, before the observation starts and before any paid request.
  */
 export async function runStep<T>(
   name: string,

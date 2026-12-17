@@ -4,9 +4,10 @@ import { estimateCost } from "./estimateCost.js";
 import { parseCompareArgs } from "./parseCompareArgs.js";
 import { runEachModel } from "./runEachModel.js";
 import { runStamp } from "./runStamp.js";
-import { costText, summaryTable } from "./summaryTable.js";
+import { callRow, costText, summaryTable } from "./summaryTable.js";
 import { verifyExport } from "./verifyExport.js";
 import { geminiTextResult } from "../gemini/geminiTextResult.js";
+import type { StepOutcome } from "../observe/generation.js";
 
 const known = ["a", "b", "c"];
 
@@ -127,4 +128,16 @@ test("gemini responses: usage is kept, also when there is no text or only thinki
       return true;
     });
   }
+});
+
+test("call rows: built from the step outcome, with the error cut to 80 characters", () => {
+  const usage = { input: 120, output: 30 };
+  const cost = { input: 0.00009, output: 0.00011, total: 0.0002 };
+  const ok: StepOutcome<string> = { name: "draft", ms: 1500, usage, costDetails: cost, ok: true, value: "a shot" };
+  assert.deepEqual(callRow("p", "s1", ok), { model: "p", scene: "s1", ms: 1500, usage, cost, text: "a shot" });
+  const failed: StepOutcome<string> = { name: "draft", ms: 500, usage, costDetails: cost, ok: false, error: new Error("x".repeat(90)) };
+  assert.deepEqual(callRow("p", "s2", failed), { model: "p", scene: "s2", ms: 500, usage, cost, error: "x".repeat(80) });
+  const thrownString: StepOutcome<string> = { name: "draft", ms: 0, ok: false, error: "boom" };
+  assert.deepEqual(callRow("u", "s1", thrownString), { model: "u", scene: "s1", ms: 0, usage: undefined, cost: undefined, error: "Error" });
+  assert.equal(summaryTable([callRow("p", "s2", failed)])[1], `p | s2 | 0.5 | 120 | 30 | $0.000200 | ERROR ${"x".repeat(80)}`);
 });

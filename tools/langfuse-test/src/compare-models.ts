@@ -7,9 +7,8 @@ import { CHARACTERS_PER_TOKEN, estimateCost } from "./lib/compare/estimateCost.j
 import { CompareFlag, CompareMode, parseCompareArgs } from "./lib/compare/parseCompareArgs.js";
 import { runEachModel } from "./lib/compare/runEachModel.js";
 import { runStamp } from "./lib/compare/runStamp.js";
-import { summaryTable, type CallRow } from "./lib/compare/summaryTable.js";
+import { callRow, summaryTable, type CallRow } from "./lib/compare/summaryTable.js";
 import { verifyExport, type Obs, type Pair } from "./lib/compare/verifyExport.js";
-import { costFromUsage } from "./lib/cost/costFromUsage.js";
 import { readPriceTable } from "./lib/cost/readPriceTable.js";
 import { datasetItemBody } from "./lib/datasets/datasetItemBody.js";
 import { DATASET_SUFFIX_ENV } from "./lib/datasets/datasetSuffixEnv.js";
@@ -19,7 +18,7 @@ import { isNotFound } from "./lib/http/isNotFound.js";
 import { stableJson } from "./lib/json/stableJson.js";
 import { langfuse } from "./lib/langfuse/langfuse.js";
 import { flush } from "./lib/langfuse/otel.js";
-import { generation } from "./lib/observe/generation.js";
+import { runStep } from "./lib/observe/generation.js";
 import { runScript } from "./lib/observe/runScript.js";
 import type { StepResult } from "./lib/observe/StepResult.js";
 import { PromptLabel } from "./lib/prompts/PromptLabel.js";
@@ -32,7 +31,6 @@ const ESTIMATE_USD_DECIMALS = 4;
 /** process.argv holds node and the script path before the user's arguments. */
 const FIRST_USER_ARGUMENT = 2;
 const RUN_ID_RANDOM_BYTES = 2;
-const ROW_ERROR_MAX_CHARS = 80;
 const OBSERVATION_FETCH_LIMIT = 1000;
 const MOCK_INPUT_TOKENS = 120;
 const MOCK_OUTPUT_TOKENS = 80;
@@ -121,7 +119,6 @@ runScript(async () => {
     const runName = `${PROMPT}-v${prompt.version}-${model}-${runStamp(new Date())}`;
     runNames.push(runName);
     planned.push(...dataset.items.map((item) => ({ model, runName, itemId: item.id })));
-    const price = table.find((modelEntry) => modelEntry.id === model)?.price;
     const failedCalls: string[] = [];
     const result = await dataset.runExperiment({
       name: `compare-models ${model}`,
@@ -131,25 +128,14 @@ runScript(async () => {
       task: (item) =>
         propagateAttributes({ sessionId: runId, tags, traceName: "compare-models" }, async () => {
           const input = prompt.compile({ scene: (item.input as { scene: string }).scene });
-          const row: CallRow = { model, scene: String((item.metadata as { shot_id?: string })?.shot_id), ms: 0 };
-          rows.push(row);
-          const started = Date.now();
-          try {
-            const attrs = { model, input, prompt, metadata: { label: LABEL, run_id: runId, mode } };
-            return await generation("draft-gemini", attrs, async () => {
-              const stepResult = await callModel(model, input);
-              Object.assign(row, { usage: stepResult.usage, text: stepResult.value });
-              return stepResult;
-            });
-          } catch (error) {
-            failedCalls.push((item as { id: string }).id);
-            row.usage = (error as { usage?: Record<string, number> }).usage ?? row.usage;
-            row.error = error instanceof Error ? error.message.slice(0, ROW_ERROR_MAX_CHARS) : "Error";
-            throw error;
-          } finally {
-            row.cost = costFromUsage(price, row.usage);
-            row.ms = Date.now() - started;
-          }
+          const scene = String((item.metadata as { shot_id?: string })?.shot_id);
+          const attrs = { model, input, prompt, metadata: { label: LABEL, run_id: runId, mode } };
+          const outcome = await runStep("draft-gemini", attrs, () => callModel(model, input));
+          rows.push(callRow(model, scene, outcome));
+          if (outcome.ok) return outcome.value;
+          // The runner counts the item as failed only when the task throws; it logs only the message.
+          failedCalls.push((item as { id: string }).id);
+          throw outcome.error;
         }),
     });
     const returned = result.itemResults.map((itemResult) => (itemResult.item as { id: string }).id);
