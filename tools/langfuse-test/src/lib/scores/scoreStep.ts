@@ -27,7 +27,7 @@ export async function scoreStep(api: Pick<LangfuseClient["api"], "scores">, fini
   if ("skip" in rule) return ScoreStepResult.Skipped;
   const { observationId } = finished.generation;
   try {
-    const target: SessionGeneration = { ...finished.generation, output: finished.output, itemId: finished.itemId, constraints: finished.constraints };
+    const target: SessionGeneration = { ...finished.generation, output: finished.output, itemId: finished.itemId, constraints: finished.constraints, lengthLimit: rule.length };
     const result = generationVerdict(target);
     await writeScore(api, target, result, configId);
     console.log(`score ${rule.score} | ${observationId} | ${result.verdict} | ${result.comment}`);

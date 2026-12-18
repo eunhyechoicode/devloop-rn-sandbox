@@ -6,7 +6,8 @@ import { isRecord } from "../json/isRecord.js";
 
 /** USD per 1M tokens, as listed on the official pricing page on `checked` (YYYY-MM-DD). */
 export type ModelPrice = { inputUsdPer1M: number; outputUsdPer1M: number; checked: string };
-export type ModelEntry = { id: string; role: string; price?: ModelPrice };
+/** `compared` is false only for a model listed for its price alone, such as the video judge. */
+export type ModelEntry = { id: string; role: string; compared: boolean; price?: ModelPrice };
 
 export const PRICE_TABLE = join(dirname(fileURLToPath(import.meta.url)), "../../../models/compare-models.yaml");
 
@@ -22,14 +23,15 @@ export function readPriceTable(path = PRICE_TABLE): ModelEntry[] {
 /** One entry of the list; `seen` holds the ids of the entries before it. */
 function parseModelEntry(raw: unknown, where: string, seen: Set<string>): ModelEntry {
   const fields: Record<string, unknown> = isRecord(raw) ? raw : {};
-  const { id, role, price } = fields;
+  const { id, role, price, compared = true } = fields;
   if (typeof id !== "string" || !id || id.trim() !== id) {
     throw new Error(`${where}: id must be a non-empty string without outer spaces`);
   }
   if (seen.has(id)) throw new Error(`${where}: duplicate id ${id}`);
   seen.add(id);
   if (typeof role !== "string" || !role.trim()) throw new Error(`${where}: role must not be blank`);
-  return price == null ? { id, role } : { id, role, price: parsePrice(price, where) };
+  if (typeof compared !== "boolean") throw new Error(`${where}: compared must be true or false`);
+  return price == null ? { id, role, compared } : { id, role, compared, price: parsePrice(price, where) };
 }
 
 /** The price block. `checked` is tested before the two prices, which keeps the reported order. */

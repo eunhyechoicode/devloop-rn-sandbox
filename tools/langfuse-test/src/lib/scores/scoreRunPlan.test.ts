@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ScoreName } from "./ScoreName.js";
+import { SHOT_TEXT_LIMIT } from "./lengthLimit.js";
 import { ScoreTarget } from "./parseScoreArgs.js";
 import { NOTHING_TO_SCORE, scoreCheckLine, scoreRunPlan } from "./scoreRunPlan.js";
 import { GenerationOutcome, type PlannedGeneration } from "./sessionGenerations.js";
 
 const config = { name: ScoreName.KeepsConstraints, id: "c1" };
-const generation = { traceId: "t1", observationId: "g1", startTime: "2026-12-18T01:15:01.575Z", itemId: "shot-scenes.sh012", constraints: { colour: "red", action: "stops" } };
+const generation = { traceId: "t1", observationId: "g1", startTime: "2026-12-18T01:15:01.575Z", itemId: "shot-scenes.sh012", constraints: { colour: "red", action: "stops" }, lengthLimit: SHOT_TEXT_LIMIT };
 const scored: PlannedGeneration = { outcome: GenerationOutcome.Score, generation };
 const skipped = (observationId: string, name: string, reason: string): PlannedGeneration => ({ outcome: GenerationOutcome.Skip, observationId, name, reason });
 

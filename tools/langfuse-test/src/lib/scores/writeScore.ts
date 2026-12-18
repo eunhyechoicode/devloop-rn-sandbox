@@ -1,4 +1,5 @@
 import type { LangfuseClient } from "@langfuse/client";
+import { ConfigDataType } from "../scoreConfigs/ScoreConfigDefinition.js";
 import { Verdict } from "./keepsConstraints.js";
 import { scoreId } from "./scoreId.js";
 import { ScoreName } from "./ScoreName.js";
@@ -6,7 +7,6 @@ import type { SessionGeneration } from "./sessionGenerations.js";
 
 type Api = Pick<LangfuseClient["api"], "scores">;
 
-const BOOLEAN_DATA_TYPE = "BOOLEAN";
 /** A BOOLEAN score is sent as 1 (true) or 0 (false). */
 const TRUE_VALUE = 1;
 const FALSE_VALUE = 0;
@@ -18,15 +18,22 @@ const FALSE_VALUE = 0;
  * config (see findScoreConfigId).
  */
 export async function writeScore(api: Api, generation: SessionGeneration, result: { verdict: Verdict; comment: string }, configId: string): Promise<void> {
+  const value = result.verdict === Verdict.Pass ? TRUE_VALUE : FALSE_VALUE;
+  await sendScore(api, generation, { name: ScoreName.KeepsConstraints, value, dataType: ConfigDataType.Boolean, comment: result.comment }, configId);
+}
+
+/** The score on one generation that the score ID and timestamp are made from. */
+export type ScoredGeneration = Pick<SessionGeneration, "traceId" | "observationId" | "startTime" | "environment">;
+export type ScoreValue = { name: ScoreName; value: number; dataType: ConfigDataType; comment: string };
+
+/** Any score on a generation, with that fixed ID and timestamp; a rejection throws. */
+export async function sendScore(api: Api, generation: ScoredGeneration, score: ScoreValue, configId: string): Promise<void> {
   const response = await api.scores.create([{
-    id: scoreId(generation.observationId, ScoreName.KeepsConstraints),
+    id: scoreId(generation.observationId, score.name),
     traceId: generation.traceId,
     observationId: generation.observationId,
-    name: ScoreName.KeepsConstraints,
-    value: result.verdict === Verdict.Pass ? TRUE_VALUE : FALSE_VALUE,
-    dataType: BOOLEAN_DATA_TYPE,
+    ...score,
     configId,
-    comment: result.comment,
     timestamp: generation.startTime,
     ...(generation.environment && { environment: generation.environment }),
   }]);

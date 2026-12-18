@@ -13,12 +13,13 @@ function table(yaml: string): string {
   return path;
 }
 
-test("the committed table lists the four compared models", () => {
+test("the committed table lists the four compared models, and the judge for its price only", () => {
   const models = readPriceTable();
   assert.deepEqual(
-    models.map((modelEntry) => modelEntry.id),
-    ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-pro-latest", "gemini-4-hydrogen"],
+    models.map((modelEntry) => `${modelEntry.id}${modelEntry.compared ? "" : " (not compared)"}`),
+    ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-pro-latest", "gemini-4-hydrogen", "gemini-decision-2 (not compared)"],
   );
+  assert.deepEqual(models[4].price, { inputUsdPer1M: 0.1, outputUsdPer1M: 0, checked: "2026-12-18" });
   for (const modelEntry of models) assert.ok(modelEntry.role, `${modelEntry.id} has a role note`);
   assert.deepEqual(models[0].price, { inputUsdPer1M: 0.75, outputUsdPer1M: 3.75, checked: "2026-12-17" });
   assert.equal(models[2].price, undefined, "gemini-pro-latest has no price");
@@ -26,7 +27,7 @@ test("the committed table lists the four compared models", () => {
 
 test("a model without price is read without one", () => {
   const [modelEntry] = readPriceTable(table("models:\n  - id: a\n    role: test\n"));
-  assert.deepEqual(modelEntry, { id: "a", role: "test" });
+  assert.deepEqual(modelEntry, { id: "a", role: "test", compared: true });
   assert.equal("price" in modelEntry, false);
 });
 

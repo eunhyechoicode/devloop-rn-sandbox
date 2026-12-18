@@ -2,4 +2,5 @@
 export enum ScoreName {
   KeepsConstraints = "keeps_constraints",
   HumanQuality = "human_quality",
+  VideoJudge = "video_judge",
 }

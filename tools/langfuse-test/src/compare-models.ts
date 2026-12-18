@@ -83,7 +83,7 @@ type RunRecords = { rows: CallRow[]; runNames: string[]; planned: Pair[]; scoreF
 
 
 runScript(async () => {
-  const table = readPriceTable();
+  const table = readPriceTable().filter((modelEntry) => modelEntry.compared);
   const { mode, models } = parseCompareArgs(process.argv.slice(FIRST_USER_ARGUMENT), table.map((modelEntry) => modelEntry.id));
   const settings = MODE_SETTINGS[mode];
   const { datasetName, dataset } = await loadCheckedDataset(datasetSuffix(settings.requiresSuffix ? CompareFlag.Mock : undefined));

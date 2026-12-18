@@ -1,6 +1,7 @@
 import { GENERATION_TYPE, type Obs } from "../langfuse/Obs.js";
 import type { SceneConstraints } from "../datasets/readDatasetFiles.js";
 import { generationRule } from "./generationRule.js";
+import type { LengthLimit } from "./lengthLimit.js";
 import { sceneItemId } from "./sceneItemId.js";
 
 export type ItemConstraints = Pick<SceneConstraints, "colour" | "action">;
@@ -14,6 +15,8 @@ export type SessionGeneration = {
   output?: string;
   itemId: string;
   constraints: ItemConstraints;
+  /** From the generation's rule: shot text in sentences, a video prompt in words. */
+  lengthLimit: LengthLimit;
 };
 
 export enum GenerationOutcome {
@@ -48,7 +51,7 @@ export async function sessionGenerations(label: string, fetchObs: () => Promise<
     const { traceId, id: observationId, startTime, environment, output } = generation;
     return {
       outcome: GenerationOutcome.Score,
-      generation: { traceId, observationId, startTime, environment: environment ?? undefined, output: output || undefined, itemId, constraints: await constraints },
+      generation: { traceId, observationId, startTime, environment: environment ?? undefined, output: output || undefined, itemId, constraints: await constraints, lengthLimit: rule.length },
     };
   }));
 }
