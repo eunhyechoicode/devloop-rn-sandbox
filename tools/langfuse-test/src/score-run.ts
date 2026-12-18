@@ -7,20 +7,18 @@
 import { runScript } from "./lib/observe/runScript.js";
 import { FIRST_USER_ARGUMENT } from "./lib/args/firstUserArgument.js";
 import { DATASET_SUFFIX_ENV } from "./lib/datasets/datasetSuffixEnv.js";
-import { readDatasetFiles } from "./lib/datasets/readDatasetFiles.js";
-import { SCENE_DATASET } from "./lib/datasets/sceneDataset.js";
-import { serverDatasetName } from "./lib/datasets/serverDatasetName.js";
+import { sceneDatasetName } from "./lib/datasets/sceneDatasetName.js";
 import { fetchObservations } from "./lib/langfuse/fetchObservations.js";
 import { langfuse } from "./lib/langfuse/langfuse.js";
-import { itemConstraints } from "./lib/scores/itemConstraints.js";
+import { fetchItemConstraints } from "./lib/scores/fetchItemConstraints.js";
 import { findScoreConfigId } from "./lib/scoreConfigs/findScoreConfigId.js";
 import { ConfigDataType } from "./lib/scoreConfigs/ScoreConfigDefinition.js";
 import { generationVerdict } from "./lib/scores/generationVerdict.js";
 import { parseScoreArgs, ScoreFlag, ScoreTarget } from "./lib/scores/parseScoreArgs.js";
 import { ScoreName } from "./lib/scores/ScoreName.js";
-import { sessionGenerations, type ItemConstraints } from "./lib/scores/sessionGenerations.js";
+import { sessionGenerations } from "./lib/scores/sessionGenerations.js";
 import { fetchFoundScores } from "./lib/scores/fetchFoundScores.js";
-import { NOTHING_TO_SCORE, scoreRunPlan, type ScoreRunPlan } from "./lib/scores/scoreRunPlan.js";
+import { NOTHING_TO_SCORE, scoreCheckLine, scoreRunPlan, type ScoreRunPlan } from "./lib/scores/scoreRunPlan.js";
 import { verifyScores } from "./lib/scores/verifyScores.js";
 import { writeScore } from "./lib/scores/writeScore.js";
 
@@ -31,10 +29,10 @@ runScript(async () => {
   // Looked up in both modes before any scoring: a dry run predicts --run, and a bad config writes nothing.
   const config = await findScoreConfigId(langfuse.api, ScoreName.KeepsConstraints, ConfigDataType.Boolean);
   // The item a trace's root span names is resolved like compare-models resolves its dataset.
-  const datasetName = serverDatasetName(SCENE_DATASET, process.env[DATASET_SUFFIX_ENV], readDatasetFiles().map((file) => file.name));
+  const datasetName = sceneDatasetName(process.env[DATASET_SUFFIX_ENV]);
   const filter = args.target === ScoreTarget.Session ? { sessionId: args.id } : { traceId: args.id };
   const label = `${args.target === ScoreTarget.Session ? "Session" : "Trace"} ${args.id}`;
-  const planned = await sessionGenerations(label, () => fetchObservations(langfuse.api, filter, OBSERVATION_FIELDS), fetchConstraints, datasetName);
+  const planned = await sessionGenerations(label, () => fetchObservations(langfuse.api, filter, OBSERVATION_FIELDS), (itemId) => fetchItemConstraints(langfuse.api, itemId), datasetName);
   const plan = scoreRunPlan(args, planned, config);
   for (const line of [plan.header, ...plan.skipLines]) console.log(line);
   if (!plan.generations.length) return console.log(NOTHING_TO_SCORE);
@@ -52,10 +50,5 @@ async function checkScores(plan: ScoreRunPlan, scoreName: string): Promise<void>
   const problems = await verifyScores(() => fetchFoundScores(langfuse.api, plan.generations.map((generation) => generation.traceId)), plan.expected);
   for (const problem of problems) console.error(`score check: ${problem}`);
   if (problems.length) process.exitCode = 1;
-  else console.log(`score check: ${plan.generations.length} generations, ${plan.generations.length} ${scoreName} scores, all linked to the config`);
-}
-
-/** The constraints the dataset item stores in its expected output. */
-async function fetchConstraints(itemId: string): Promise<ItemConstraints> {
-  return itemConstraints(itemId, (await langfuse.api.datasetItems.get(itemId)).expectedOutput);
+  else console.log(scoreCheckLine(plan.generations.length, scoreName));
 }

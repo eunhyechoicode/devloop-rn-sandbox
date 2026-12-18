@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ScoreName } from "./ScoreName.js";
 import { ScoreTarget } from "./parseScoreArgs.js";
-import { NOTHING_TO_SCORE, scoreRunPlan } from "./scoreRunPlan.js";
+import { NOTHING_TO_SCORE, scoreCheckLine, scoreRunPlan } from "./scoreRunPlan.js";
 import { GenerationOutcome, type PlannedGeneration } from "./sessionGenerations.js";
 
 const config = { name: ScoreName.KeepsConstraints, id: "c1" };
@@ -26,4 +26,9 @@ test("all skipped: nothing to score or check; a session with --run says the scor
   assert.match(NOTHING_TO_SCORE, /^nothing to score/);
   const session = scoreRunPlan({ target: ScoreTarget.Session, id: "s1", write: true }, [scored], config);
   assert.equal(session.header, "session s1 | 1 to score, 0 skipped | writing: scores link to config keeps_constraints");
+});
+
+test("the read-back line uses the singular for one", () => {
+  assert.equal(scoreCheckLine(1, "keeps_constraints"), "score check: 1 generation, 1 keeps_constraints score, all linked to the config");
+  assert.equal(scoreCheckLine(12, "keeps_constraints"), "score check: 12 generations, 12 keeps_constraints scores, all linked to the config");
 });

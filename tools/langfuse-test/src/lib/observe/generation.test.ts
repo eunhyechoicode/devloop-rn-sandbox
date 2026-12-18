@@ -54,3 +54,16 @@ test("generation: returns the value, and throws the same error with `step` set",
     return true;
   });
 });
+
+test("runStep: the outcome carries the generation's IDs and the one start time, on success and on error", async (context) => {
+  captureLines(context);
+  const before = new Date();
+  const ok = await runStep("ok-step", PRICED, async () => ({ value: "shot", output: "shot" }), TEST_PRICE);
+  const failed = await runStep("failing-step", PRICED, async () => Promise.reject(new Error("no text")), TEST_PRICE);
+  for (const outcome of [ok, failed]) {
+    assert.equal(typeof outcome.generation.observationId, "string");
+    assert.equal(typeof outcome.generation.traceId, "string");
+    assert.ok(Date.parse(outcome.generation.startTime) >= before.getTime() - 1, outcome.name);
+    assert.match(outcome.generation.startTime, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+  }
+});

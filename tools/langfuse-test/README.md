@@ -31,7 +31,7 @@ settings file wins.
 cd tools/langfuse-test && npm ci
 npm run smoke          # 1. mock trace, no model cost
 npm run sync-prompts   # 2. push prompts/*.yaml to Langfuse, only when changed
-npm run gemini-text    # 3. staging prompt → Gemini text model, traced with prompt version
+npm run gemini-text    # 3. staging prompt → Gemini text model, traced with prompt version, then scored
 npm run gemini-video   # 4. Gemini writes a video prompt → Gemini Omni 360p video (paid)
 npm run score-run -- --session <id>   # rule-check scores for a compare-models session (or --trace <id>); dry run without --run
 npm run sync-score-configs   # score configs from score-configs/score-configs.yaml; dry run without --run
@@ -108,9 +108,11 @@ In Langfuse:
 
 ## Scoring generated text
 
-`score-run` puts one `keeps_constraints` score on the generated shot text of one compare-models
-session (`--session <id>`, printed by compare-models as `session <id> | ...`) or of one trace
-(`--trace <id>`, printed by each script as `trace_id <id>`). It makes no model call.
+gemini-text and compare-models score each text in the same run, right after it is generated (see
+"Scoring in the run" below). `score-run` is the retry: it puts one `keeps_constraints` score on the
+generated shot text of one compare-models session (`--session <id>`, printed by compare-models as
+`session <id> | ...`) or of one trace (`--trace <id>`, printed by each script as `trace_id <id>`).
+It makes no model call.
 
 First create the score configs, from `score-configs/score-configs.yaml`:
 
@@ -129,19 +131,36 @@ Then score; each score carries the ID of the `keeps_constraints` config. In both
 looks the config up and stops with a hint to run `sync-score-configs -- --run` when it is missing.
 
 ```bash
-npm run score-run -- --session <id>         # dry run: session, generation count, each verdict; writes nothing
+npm run score-run -- --session <id>         # dry run: the target, how many are scored and skipped, each verdict; writes nothing
 npm run score-run -- --session <id> --run   # writes the scores, then reads them back
 npm run score-run -- --trace <id>           # the same for one trace, e.g. from gemini-text
 ```
 
 - Only `draft-gemini` generations are scored (compare-models and gemini-text). Every other
   generation is skipped with one line and its reason, and a skip never fails the run: `mock-script`
-  (smoke) is fixed mock text, `render-video` is a video and is not scored by a rule, and any other
+  (smoke) is fixed mock text, `render-video` is a video, scored by hand, and any other
   name has no rule. When every generation is skipped (a smoke or video trace), score-run says
   `nothing to score`, writes nothing and exits 0.
-- A trace's scene comes from the `shot_id` in its root span's input, as an item of `shot-scenes`
-  (`shot-scenes-test` with `LF_DATASET_SUFFIX=-test`); a compare-models session uses each
-  generation's experiment item.
+- The scene of a generation is its experiment item when it has one (compare-models); otherwise the
+  `shot_id` in its trace's root span input, as an item of `shot-scenes` (`shot-scenes-test` with
+  `LF_DATASET_SUFFIX=-test`).
+
+### Scoring in the run
+
+- gemini-text scores its `draft-gemini` generation, and compare-models each item's generation, right
+  after the model call and before the next step; one `score keeps_constraints | ...` line each.
+  smoke and gemini-video are not scored.
+- Before the first model call (gemini-text, and compare-models with `--mock` or `--run`) the script
+  looks up the `keeps_constraints` config and the scene constraints from the dataset; when either
+  is missing it stops before any model call. The plain dry run of compare-models writes nothing.
+- A `false` score is a result, not a failure. When scoring or writing fails, the text is kept, the
+  model is not called again, the run goes on, and the script prints the error and the retry
+  command (`score-run -- --trace <id> --run`, prefixed with `LF_DATASET_SUFFIX` when the run had
+  one, or `--session <id> --run` for compare-models), then exits non-zero at the end.
+- The run writes the same score ID and timestamp as score-run, so a later `score-run ... --run`
+  rewrites that score instead of adding one.
+- `LF_DATASET_SUFFIX=-test npm run gemini-text -- --mock` calls no model: fixed mock text, the
+  `-test` dataset, the tag `gemini-text-mock` and its own `gemini-text-mock-...` session.
 
 Free check on a mock session:
 
@@ -162,7 +181,8 @@ npm run score-run -- --session <id> --run   # again: still 12, the scores were o
   also how scores written before the config existed get linked to it.
 - After `--run` the script reads the scores back until every scored generation has exactly one score with
   that ID, linked to the config, and exits non-zero otherwise (the server can drop an invalid
-  rewrite without an error, so the count alone is not enough). Unknown arguments, a missing session ID and a session without generations stop it.
+  rewrite without an error, so the count alone is not enough). Unknown or repeated arguments, a
+  missing ID (session or trace) and a session or trace without generations stop it.
 - The rule is deliberately approximate. It checks the dataset item's constraints: the colour word
   appears as a whole word (case-insensitive); a regular form of the **first word** of the action
   appears as a whole word (stop, stopping or stopped for "stops"), and the comment names the form

@@ -7,6 +7,13 @@ import { GenerationOutcome, type PlannedGeneration, type SessionGeneration } fro
 /** What score-run prints before scoring, what it scores, and what the read-back must then find. */
 export type ScoreRunPlan = { header: string; skipLines: string[]; generations: SessionGeneration[]; expected: ExpectedScore[] };
 
+/** "1 generation", "2 generations": a count with its noun, singular for one. */
+export const counted = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+
+/** The success line of the read-back. */
+export const scoreCheckLine = (count: number, scoreName: string) =>
+  `score check: ${counted(count, "generation")}, ${counted(count, `${scoreName} score`)}, all linked to the config`;
+
 /** Printed, with exit 0, when every generation was skipped: there is nothing to write or check. */
 export const NOTHING_TO_SCORE = "nothing to score: every generation was skipped, nothing written";
 

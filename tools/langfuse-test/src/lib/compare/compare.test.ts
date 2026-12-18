@@ -116,11 +116,12 @@ test("export check: every pair needs its item span and a generation of its model
 test("call rows: built from the step outcome, with the error cut to 80 characters", () => {
   const usage = { input: 120, output: 30 };
   const cost = { input: 0.00009, output: 0.00011, total: 0.0002 };
-  const ok: StepOutcome<string> = { name: "draft", ms: 1500, usage, costDetails: cost, ok: true, value: "a shot" };
+  const generation = { observationId: "o1", traceId: "t1", startTime: "2026-12-18T01:15:01.575Z" };
+  const ok: StepOutcome<string> = { name: "draft", generation, ms: 1500, usage, costDetails: cost, ok: true, value: "a shot" };
   assert.deepEqual(callRow("p", "s1", ok), { model: "p", scene: "s1", ms: 1500, usage, cost, text: "a shot" });
-  const failed: StepOutcome<string> = { name: "draft", ms: 500, usage, costDetails: cost, ok: false, error: new Error("x".repeat(90)) };
+  const failed: StepOutcome<string> = { name: "draft", generation, ms: 500, usage, costDetails: cost, ok: false, error: new Error("x".repeat(90)) };
   assert.deepEqual(callRow("p", "s2", failed), { model: "p", scene: "s2", ms: 500, usage, cost, error: "x".repeat(80) });
-  const thrownString: StepOutcome<string> = { name: "draft", ms: 0, ok: false, error: "boom" };
+  const thrownString: StepOutcome<string> = { name: "draft", generation, ms: 0, ok: false, error: "boom" };
   assert.deepEqual(callRow("u", "s1", thrownString), { model: "u", scene: "s1", ms: 0, usage: undefined, cost: undefined, error: "Error" });
   assert.equal(summaryTable([callRow("p", "s2", failed)])[1], `p | s2 | 0.5 | 120 | 30 | $0.000200 | ERROR ${"x".repeat(80)}`);
 });
