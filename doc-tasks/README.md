@@ -17,3 +17,4 @@ report, and what the reviews found.
 | [DEV-32](DEV-32-run-step-outcome/README.md) | R4.5: runStep returns what happened, so callers stop recomputing it; remove middleware | 2 | [#9](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/9) |
 | [DEV-37](DEV-37-refactor-follow-ups/README.md) | R6: Close the small follow-ups left after the langfuse-test refactor | 2 | [#11](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/11) |
 | [DEV-42](DEV-42-tidy-repo/README.md) | Tidy the repo before further work: public text, root app leftovers, score-run follow-ups, shellcheck | 4 | [#13](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/13) |
+| [DEV-47](DEV-47-action-word-stem/README.md) | keeps_constraints: match the action word by its stem, not the exact form | 2 | [#14](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/14) |
