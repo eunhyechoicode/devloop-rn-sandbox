@@ -4,6 +4,7 @@ import type { Decisions } from "@google/genai";
 import { geminiUsage } from "../gemini/geminiUsage.js";
 import { runStep } from "../observe/generation.js";
 import type { GenerationRef } from "../observe/GenerationRef.js";
+import type { StepResult } from "../observe/StepResult.js";
 import { ConfigDataType } from "../scoreConfigs/ScoreConfigDefinition.js";
 import { ScoreName } from "../scores/ScoreName.js";
 import { sendScore } from "../scores/writeScore.js";
@@ -65,18 +66,35 @@ export function parseJudgment(response: Decisions.CreateDecisionResponse): Video
     return [key, { yes: answer.noul >= YES_FROM, confidence: answer.confidence }];
   })) as Record<YesNoQuestion, YesNo>;
   const quality = response.answers?.[QUALITY_QUESTION];
-  const top = quality?.type === "score" ? Object.entries(quality.probabilities).sort(([, left], [, right]) => right - left)[0] : undefined;
-  const level = Number(top?.[0]);
-  if (quality?.type !== "score" || !Number.isInteger(level) || level < 0 || level >= QUALITY_LEVELS.length || !inUnit(quality.confidence)) {
-    throw new Error(`judge answer ${QUALITY_QUESTION} missing or out of range`);
-  }
-  return { answers, level, levelConfidence: quality.confidence, score: level + FIRST_SCORE };
+  const level = quality?.type === "score" && inUnit(quality.confidence) ? topLevel(quality.probabilities) : undefined;
+  if (level === undefined) throw new Error(`judge answer ${QUALITY_QUESTION} missing or out of range`);
+  return { answers, level, levelConfidence: (quality as Decisions.ScoreAnswer).confidence, score: level + FIRST_SCORE };
+}
+
+/** The most probable level, only when the keys are exactly 0 to 4, each in [0, 1], and the winner is above 0. */
+function topLevel(probabilities: Record<string, number>): number | undefined {
+  const values = QUALITY_LEVELS.map((_level, index) => probabilities[String(index)]);
+  if (Object.keys(probabilities).length !== QUALITY_LEVELS.length || !values.every(inUnit)) return undefined;
+  const best = Math.max(...values);
+  return best > 0 ? values.indexOf(best) : undefined;
 }
 
 /** The score comment: a model judgment, the four answers with confidence, the level. */
 export function judgeComment(judgment: VideoJudgment): string {
   const answers = Object.entries(judgment.answers).map(([key, { yes, confidence }]) => `${key} ${yes ? "yes" : "no"} (${confidence.toFixed(CONFIDENCE_DIGITS)})`);
   return `model judgment by ${JUDGE_MODEL}: ${answers.join("; ")}; ${QUALITY_QUESTION} ${QUALITY_LEVELS[judgment.level]} (${judgment.levelConfidence.toFixed(CONFIDENCE_DIGITS)})`;
+}
+
+/** The judge call as a step result. Usage is read first: an unusable answer was still billed, so its error carries the usage. */
+export async function decideJudgment(decide: Decide, scene: string, base64: string): Promise<StepResult<VideoJudgment>> {
+  const response = await decide(judgeRequest(scene, { base64, mime: "video/mp4" }));
+  const usage = geminiUsage(response.usage?.total_input_tokens, 0);
+  try {
+    const judgment = parseJudgment(response);
+    return { value: judgment, output: judgment, usage };
+  } catch (error) {
+    throw Object.assign(error as Error, { usage });
+  }
 }
 
 /** What the judge step needs: the call, where to write, the saved video and the render it scores. */
@@ -92,11 +110,7 @@ export async function judgeVideo(run: JudgeRun): Promise<boolean> {
   const base64 = readBase64(run.videoPath);
   if (base64 instanceof Error) return failed(`video not read: ${base64.message}`);
   if (base64.length > INLINE_REQUEST_MAX_BYTES) return failed(`the video is ${base64.length} bytes as base64, over the inline limit of ${INLINE_REQUEST_MAX_BYTES}`);
-  const outcome = await runStep(JUDGE_STEP, { model: JUDGE_MODEL, input: run.scene }, async () => {
-    const response = await run.decide(judgeRequest(run.scene, { base64, mime: "video/mp4" }));
-    const judgment = parseJudgment(response);
-    return { value: judgment, output: judgment, usage: geminiUsage(response.usage?.total_input_tokens, 0) };
-  });
+  const outcome = await runStep(JUDGE_STEP, { model: JUDGE_MODEL, input: run.scene }, () => decideJudgment(run.decide, run.scene, base64));
   if (!outcome.ok) return failed(outcome.error instanceof Error ? outcome.error.message : String(outcome.error));
   try {
     const comment = judgeComment(outcome.value);
