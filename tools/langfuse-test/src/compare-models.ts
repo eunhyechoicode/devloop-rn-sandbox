@@ -12,7 +12,7 @@ import { missingCallRows } from "./lib/compare/missingCallRows.js";
 import { runEachModel } from "./lib/compare/runEachModel.js";
 import { runStamp } from "./lib/compare/runStamp.js";
 import { callRow, summaryTable, type CallRow } from "./lib/compare/summaryTable.js";
-import { verifyExport, type Obs, type Pair } from "./lib/compare/verifyExport.js";
+import { verifyExport, type Pair } from "./lib/compare/verifyExport.js";
 import { readPriceTable, type ModelEntry } from "./lib/cost/readPriceTable.js";
 import { datasetItemBody } from "./lib/datasets/datasetItemBody.js";
 import { DATASET_SUFFIX_ENV } from "./lib/datasets/datasetSuffixEnv.js";
@@ -20,6 +20,7 @@ import { readDatasetFiles } from "./lib/datasets/readDatasetFiles.js";
 import { serverDatasetName } from "./lib/datasets/serverDatasetName.js";
 import { isNotFound } from "./lib/http/isNotFound.js";
 import { stableJson } from "./lib/json/stableJson.js";
+import { fetchSessionObservations } from "./lib/langfuse/fetchSessionObservations.js";
 import { langfuse } from "./lib/langfuse/langfuse.js";
 import { runStep } from "./lib/observe/generation.js";
 import { runScript } from "./lib/observe/runScript.js";
@@ -34,7 +35,6 @@ const ESTIMATE_USD_DECIMALS = 4;
 /** process.argv holds node and the script path before the user's arguments. */
 const FIRST_USER_ARGUMENT = 2;
 const RUN_ID_RANDOM_BYTES = 2;
-const OBSERVATION_FETCH_LIMIT = 1000;
 const MOCK_INPUT_TOKENS = 120;
 const MOCK_OUTPUT_TOKENS = 80;
 
@@ -218,8 +218,7 @@ function printSummary(plan: RunPlan, records: RunRecords): void {
 /** Every planned pair must be in Langfuse: item span + generation under it. Calls are never repeated. */
 async function checkExport(runId: string, planned: Pair[]): Promise<string[]> {
   await flush();
-  const fetchObs = async () =>
-    (await langfuse.api.observations.getMany({ sessionId: runId, fields: "core,basic,model,metadata", limit: OBSERVATION_FETCH_LIMIT })).data as Obs[];
+  const fetchObs = () => fetchSessionObservations(runId, "core,basic,model,metadata");
   const missing = await verifyExport(fetchObs, planned);
   for (const problem of missing) console.error(`export check: ${problem} (calls are not repeated)`);
   return missing;

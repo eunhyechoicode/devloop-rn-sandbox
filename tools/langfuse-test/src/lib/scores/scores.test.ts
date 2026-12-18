@@ -46,7 +46,7 @@ test("action rule: only the first word of the action is needed", () => {
     reason: 'action word "stops" found',
   });
   assert.equal(ruleOf("Red umbrella in front of a puddle.", ConstraintRule.Action)?.passed, false);
-  assert.equal(ruleOf("Red umbrella, nonstop rain.", ConstraintRule.Action)?.reason, 'action word "stops" missing');
+  assert.equal(ruleOf("Red umbrella by the backstops.", ConstraintRule.Action)?.reason, 'action word "stops" missing');
 });
 
 test(`sentence rule: at most ${MAX_SENTENCES} sentences`, () => {
