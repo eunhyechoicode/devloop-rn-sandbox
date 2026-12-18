@@ -6,10 +6,15 @@ export type Obs = {
   parentObservationId?: string | null;
   model?: string | null;
   metadata?: Record<string, unknown> | null;
+  /** Only with the "time" field group. */
+  startTime?: string;
+  /** Only with the "io" field group; Langfuse returns it as a raw string. */
+  output?: string | null;
+  environment?: string | null;
 };
 /** The span name Langfuse gives each item of an experiment run. */
-const ITEM_SPAN_NAME = "experiment-item-run";
-const GENERATION_TYPE = "GENERATION";
+export const ITEM_SPAN_NAME = "experiment-item-run";
+export const GENERATION_TYPE = "GENERATION";
 const EXPORT_POLL_TRIES = 20;
 const EXPORT_POLL_WAIT_MS = 1500;
 
