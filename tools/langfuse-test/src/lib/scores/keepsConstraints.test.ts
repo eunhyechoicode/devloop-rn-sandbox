@@ -14,3 +14,11 @@ test("action rule: an inflected form passes and the reason names the form found"
   assert.equal(keepsConstraints("A red coat. She stopped.", constraints).verdict, Verdict.Pass);
   assert.equal(actionRule("A red stopwatch.")?.reason, 'action word "stops" missing');
 });
+
+test("colour rule: an exact whole word, any case; another form or another colour word fails", () => {
+  const colourOf = (output: string) => keepsConstraints(output, { colour: "yellow", action: "flips" }).rules.find((result) => result.rule === ConstraintRule.Colour);
+  assert.equal(colourOf("A YELLOW apron.")?.passed, true);
+  for (const output of ["A yellowish apron.", "A golden apron."]) {
+    assert.deepEqual(colourOf(output), { rule: ConstraintRule.Colour, passed: false, reason: 'colour "yellow" missing' }, output);
+  }
+});

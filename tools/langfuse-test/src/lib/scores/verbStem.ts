@@ -16,7 +16,8 @@ const LETTER_BEFORE_LAST = -2;
  * give "stop"; closes, closing and closed give "clos"; passes and passing give "pas"; carries
  * and carrying give "carry". One ending is cut, then a final e (passe, close), then a doubled
  * final consonant (stopp, pass), and a final i becomes y (carri). Irregular verbs (ran, took)
- * are out of scope.
+ * are out of scope. Known edge cases: skis and sky share a stem; agrees and agreed, and focus
+ * and focuses, do not.
  */
 export function verbStem(word: string): string {
   let stem = word.toLowerCase();
