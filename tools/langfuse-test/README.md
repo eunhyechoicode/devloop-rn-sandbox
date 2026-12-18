@@ -71,11 +71,12 @@ links point at MinIO on `localhost:9090`, so tunnel that port too when viewing f
 
 gemini-video needs `ffprobe` (it ships with ffmpeg, e.g. `brew install ffmpeg`): without it the
 script stops before any model call. After the save, ffprobe measures the file: a video stream, its
-width and height, and its duration. `360p` means the shorter side is 360 pixels (640x360
+width and height, and its duration (the video stream's, else the container's). `360p` means the shorter side is 360 pixels (640x360
 landscape, 360x640 portrait), and the duration may differ by 0.5 s. One `file check:` line shows
 measured and requested values, and the span `check-video-file` holds the same in the trace. A
 failed check (a mismatch, no video stream, ffprobe failing or timing out, a requested value it
-cannot read) keeps the video and `metadata.json`, renders nothing again, and makes the run exit
+cannot read) keeps the video and `metadata.json` (a failed `metadata.json` write is printed and
+also makes the exit non-zero, and the check still runs), renders nothing again, and makes the run exit
 non-zero at the end. In mock mode the requested values are the fixed video's (360p, 5s), not
 the settings. The run ends with one line: the `render-video` generation waits for a hand score
 `human_quality` (its observation ID and the trace ID).

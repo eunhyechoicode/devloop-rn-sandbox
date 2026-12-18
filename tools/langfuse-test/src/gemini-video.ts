@@ -16,6 +16,7 @@ import { trace } from "./lib/observe/trace.js";
 import { mediaField } from "./lib/output/mediaField.js";
 import { saveMetadata } from "./lib/output/saveMetadata.js";
 import { saveVideo } from "./lib/output/saveVideo.js";
+import { trySave } from "./lib/output/trySave.js";
 import { getPrompt } from "./lib/prompts/getPrompt.js";
 import { sceneScoring, scoreTraceOutcome, type SceneScoring } from "./lib/scores/sceneScoring.js";
 import { ScoreName } from "./lib/scores/ScoreName.js";
@@ -62,7 +63,8 @@ async function videoRun(run: VideoRun, traceId: string) {
   const rendered = await renderVideo(run.models, videoPrompt);
   const file = stepValue(rendered); // a failed render throws its own error: no file, nothing to check
   console.log(`saved ${file.path} (${file.bytes} bytes, sha256 ${file.sha256.slice(0, SHA256_PREVIEW_CHARS)}…)`);
-  saveMetadata(runId, {
+  // A metadata write that fails is printed and counted; the check and the waiting line still run.
+  const metadataSaved = trySave("metadata.json", () => saveMetadata(runId, {
     trace_id: traceId,
     scene: SCENE,
     video_prompt: videoPrompt,
@@ -72,12 +74,12 @@ async function videoRun(run: VideoRun, traceId: string) {
     resolution: run.requested.resolution,
     duration: run.requested.duration,
     file,
-  });
+  }));
   const check = await checkVideoFile(file.path, run.requested);
   recordFileCheck(check);
   console.log(fileCheckLine(check));
   console.log(`waiting for a hand score: ${ScoreName.HumanQuality} on render-video ${rendered.generation.observationId} in trace ${traceId}`);
-  if (scoreFailed || !check.passed) process.exitCode = 1;
+  if (scoreFailed || !metadataSaved || !check.passed) process.exitCode = 1;
   return { path: file.path, bytes: file.bytes, sha256: file.sha256 };
 }
 

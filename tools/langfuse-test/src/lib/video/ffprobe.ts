@@ -9,7 +9,7 @@ export type ProbeRunner = (args: string[]) => Promise<string>;
 const FFPROBE = "ffprobe";
 /** A probe of a small local file takes well under a second; this stops a hung one. */
 const FFPROBE_TIMEOUT_MS = 10_000;
-const PROBE_ARGS = ["-v", "error", "-show_entries", "stream=codec_type,width,height:format=duration", "-of", "json"];
+const PROBE_ARGS = ["-v", "error", "-show_entries", "stream=codec_type,width,height,duration:format=duration", "-of", "json"];
 
 /** ffprobe itself, without a shell (arguments as a list), with the timeout. */
 export const runFfprobe: ProbeRunner = async (args) => (await promisify(execFile)(FFPROBE, args, { timeout: FFPROBE_TIMEOUT_MS })).stdout;
@@ -28,9 +28,9 @@ export async function probeVideo(path: string, run: ProbeRunner = runFfprobe): P
   return parseProbe(await run([...PROBE_ARGS, path]));
 }
 
-type ProbeJson = { streams?: { codec_type?: string; width?: number; height?: number }[]; format?: { duration?: string } };
+type ProbeJson = { streams?: { codec_type?: string; width?: number; height?: number; duration?: string }[]; format?: { duration?: string } };
 
-/** ffprobe's JSON, parsed once into VideoProbe. */
+/** ffprobe's JSON, parsed once into VideoProbe. The duration is the video stream's, else the container's. */
 export function parseProbe(stdout: string): VideoProbe {
   let json: ProbeJson;
   try {
@@ -40,6 +40,6 @@ export function parseProbe(stdout: string): VideoProbe {
   }
   if (typeof json !== "object" || json === null) throw new Error("unreadable ffprobe output");
   const video = json.streams?.find((stream) => stream.codec_type === "video");
-  const duration = Number.parseFloat(json.format?.duration ?? "");
-  return { hasVideo: !!video, durationSeconds: Number.isFinite(duration) ? duration : undefined, width: video?.width, height: video?.height };
+  const seconds = (value?: string) => (Number.isFinite(Number.parseFloat(value ?? "")) ? Number.parseFloat(value ?? "") : undefined);
+  return { hasVideo: !!video, durationSeconds: seconds(video?.duration) ?? seconds(json.format?.duration), width: video?.width, height: video?.height };
 }
