@@ -4,10 +4,10 @@ import type { CallRow } from "./summaryTable.js";
 export const NO_OUTCOME_ERROR = "no outcome: the step failed before it could report";
 
 /**
- * Failed rows for the scenes of one model's run that have no row, because their step rejected instead
- * of returning an outcome. Time, tokens and cost stay unset: nothing about the call is known.
+ * Failed rows for the scenes of one model's run that reached runStep but have no row, because the step
+ * rejected instead of returning an outcome. Time, tokens and cost stay unset: nothing about the call is known.
  */
-export function missingCallRows(model: string, scenes: string[], rows: CallRow[]): CallRow[] {
+export function missingCallRows(model: string, attemptedScenes: string[], rows: CallRow[]): CallRow[] {
   const reported = new Set(rows.filter((row) => row.model === model).map((row) => row.scene));
-  return scenes.filter((scene) => !reported.has(scene)).map((scene) => ({ model, scene, error: NO_OUTCOME_ERROR }));
+  return attemptedScenes.filter((scene) => !reported.has(scene)).map((scene) => ({ model, scene, error: NO_OUTCOME_ERROR }));
 }

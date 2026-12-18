@@ -153,3 +153,11 @@ test("summary: a row without an outcome shows n/a for time, tokens and cost, and
     "TOTAL p | 2 calls, 1 failed | in 10 | out 5 | $3.000000 (partial)",
   ]);
 });
+
+test("missing call rows: a skipped item gets no row, a rejected step gets a failed row", () => {
+  // Planned s1, s2, s3: s1 reported, s2 reached runStep and rejected, s3 never reached runStep.
+  const attemptedScenes = ["s1", "s2"];
+  const rows = [reportedRow("p", "s1")];
+  assert.deepEqual(missingCallRows("p", attemptedScenes, rows), [{ model: "p", scene: "s2", error: NO_OUTCOME_ERROR }]);
+  assert.equal(summaryTable([...rows, ...missingCallRows("p", attemptedScenes, rows)]).at(-1), "TOTAL p | 2 calls, 1 failed | in 10 | out 5 | $3.000000 (partial)");
+});

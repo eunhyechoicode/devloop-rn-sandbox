@@ -81,7 +81,7 @@ type RunPlan = {
 /** What the model runs collect for the summary and the export check. */
 type RunRecords = { rows: CallRow[]; runNames: string[]; planned: Pair[] };
 /** What one model's run collects about its own items. */
-type ItemSink = { rows: CallRow[]; failedCalls: string[] };
+type ItemSink = { rows: CallRow[]; failedCalls: string[]; attemptedScenes: string[] };
 
 runScript(async () => {
   const table = readPriceTable();
@@ -173,7 +173,7 @@ async function runOneModel(plan: RunPlan, callModel: ModelCaller, model: string,
   records.runNames.push(runName);
   // One push per item, not push(...list): a spread of a very large list throws RangeError.
   for (const item of dataset.items) records.planned.push({ model, runName, itemId: item.id });
-  const sink: ItemSink = { rows: records.rows, failedCalls: [] };
+  const sink: ItemSink = { rows: records.rows, failedCalls: [], attemptedScenes: [] };
   const result = await dataset.runExperiment({
     name: `compare-models ${model}`,
     runName,
@@ -181,8 +181,9 @@ async function runOneModel(plan: RunPlan, callModel: ModelCaller, model: string,
     maxConcurrency: 1, // sequential; the runner never retries a failed item
     task: (item) => runOneItem(plan, callModel, model, item, sink),
   });
-  // An item whose step rejected has no row yet: it gets a failed row with nothing made up.
-  for (const row of missingCallRows(model, dataset.items.map(sceneOf), records.rows)) records.rows.push(row);
+  // An item whose step rejected has no row yet: it gets a failed row with nothing made up. An item
+  // that never reached runStep (skipped, or failed before it) gets none.
+  for (const row of missingCallRows(model, sink.attemptedScenes, records.rows)) records.rows.push(row);
   const returned = result.itemResults.map((itemResult) => (itemResult.item as { id: string }).id);
   return { planned: dataset.items.map((item) => item.id), returned, failedCalls: sink.failedCalls };
 }
@@ -194,6 +195,7 @@ function runOneItem(plan: RunPlan, callModel: ModelCaller, model: string, item: 
     const input = compileFor(prompt, item);
     const scene = sceneOf(item);
     const attrs = { model, input, prompt, metadata: { label: LABEL, run_id: runId, mode } };
+    sink.attemptedScenes.push(scene);
     const outcome = await runStep("draft-gemini", attrs, () => callModel(model, input));
     sink.rows.push(callRow(model, scene, outcome));
     if (outcome.ok) return outcome.value;
