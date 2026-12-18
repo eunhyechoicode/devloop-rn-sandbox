@@ -7,8 +7,14 @@ const settings = require('./.claude/settings.json');
 const LANGFUSE_TOOL = /^mcp__langfuse__[A-Za-z*]+$/;
 // Read-only tools of the Langfuse MCP server that no deny rule may catch.
 const LANGFUSE_READ_TOOLS = ['getObservation', 'listScores', 'queryMetrics', 'testExternalMediaStorage'];
-// Write tools of the same server that some deny rule must catch.
-const LANGFUSE_WRITE_TOOLS = ['createScore', 'deleteDatasetRun', 'testEvaluator', 'upsertDatasetItem'];
+// One write tool of the same server per deny rule; each must be caught.
+const LANGFUSE_WRITE_TOOLS = [
+  'addDashboardPlacement', 'attachEvaluatorToEvaluationRule', 'batchCreateScores',
+  'configureExternalMediaStorage', 'convertDashboardPlacement', 'createScore', 'deleteDatasetRun',
+  'detachEvaluatorFromEvaluationRule', 'runBatchEvaluation', 'saveDashboardWidget',
+  'setDefaultEvaluationModel', 'submitFeedback', 'testEvaluator', 'updateScoreConfig',
+  'upsertDatasetItem',
+];
 
 // A deny rule's tool name is a glob that must match the whole name.
 const matchesRule = (rule: string, tool: string) =>
