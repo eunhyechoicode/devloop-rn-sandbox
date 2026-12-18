@@ -47,7 +47,7 @@ test("generations are paired with their item span's dataset item; constraints fe
 test("verdict: the rule check's reasons are the comment; no output text fails", () => {
   assert.deepEqual(generationVerdict({ output: "A red coat. She stops.", constraints }), {
     verdict: Verdict.Pass,
-    comment: 'colour "red" found; action word "stops" found; 2 sentence(s), within the limit of 2',
+    comment: 'colour "red" found; action word "stops" found as "stops"; 2 sentence(s), within the limit of 2',
   });
   for (const output of [undefined, "", "  "]) assert.deepEqual(generationVerdict({ output, constraints }), { verdict: Verdict.Fail, comment: NO_OUTPUT_COMMENT });
 });

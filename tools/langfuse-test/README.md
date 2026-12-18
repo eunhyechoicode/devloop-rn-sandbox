@@ -124,18 +124,27 @@ npm run score-run -- --session <id> --run   # again: still 12, the scores were o
 ```
 
 - Each score is a BOOLEAN on the generation (trace ID + observation ID). Its comment is one short
-  reason per rule, e.g. `colour "red" missing; action word "stops" found; 2 sentence(s), within the limit of 2`.
+  reason per rule, e.g. `colour "red" missing; action word "stops" found as "stopping"; 2 sentence(s), within the limit of 2`.
+  A comment written before the action rule matched verb forms reads `found` without `as "..."`
+  until that generation is scored again.
 - A re-run overwrites: the score ID is `<observation ID>-keeps_constraints` and its timestamp is the
   generation's start time, so Langfuse updates the score in place instead of adding one.
 - After `--run` the script reads the scores back until every generation has exactly one, and exits
   non-zero otherwise. Unknown arguments, a missing session ID and a session without generations stop it.
 - The rule is deliberately approximate. It checks the dataset item's constraints: the colour word
-  appears as a whole word (case-insensitive), the **first word** of the action appears as a whole
-  word, and the text has at most two sentences. `camera_moves` is not checked. A generation
+  appears as a whole word (case-insensitive); a regular form of the **first word** of the action
+  appears as a whole word (stop, stopping or stopped for "stops"), and the comment names the form
+  found; the text has at most two sentences. `camera_moves` is not checked. A generation
   without output text fails. A mock run scores `false` on every generation: the mock text has
   neither the colour nor the action word.
+- The colour stays an exact whole word: "yellowish" and "golden" do not count as "yellow". In
+  real outputs a missed colour was a different word, not a form of the same one, so a looser
+  match would not have changed a verdict and would only let more unrelated words through.
 - Known limits: sentences are counted at
-  `.`, `!` and `?`, so quotes, markdown, numbered lists and abbreviations can be miscounted.
+  `.`, `!` and `?`, so quotes, markdown, numbered lists and abbreviations can be miscounted. A
+  different verb with the same meaning (pauses for stops) fails, irregular verbs (ran for runs)
+  do not match, and the verb stem is crude: skis and sky share a stem, while agrees and agreed,
+  or focus and focuses, do not.
 
 Scoring by hand (`human_quality`, in the Langfuse UI; no setup script):
 1. In the project settings, find the score configs and create a numeric config named
