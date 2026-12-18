@@ -15,4 +15,4 @@ report, and what the reviews found.
 | [DEV-19](DEV-19-short-functions/README.md) | R5: Split long functions into short helpers | 4 | [#10](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/10) |
 | [DEV-32](DEV-32-run-step-outcome/README.md) | R4.5: runStep returns what happened, so callers stop recomputing it; remove middleware | 2 | [#9](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/9) |
 | [DEV-37](DEV-37-refactor-follow-ups/README.md) | R6: Close the small follow-ups left after the langfuse-test refactor | 2 | [#11](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/11) |
-| [DEV-9](dev-9-score-comparison-runs/README.md) | Score the model comparison runs in Langfuse and compare how scores show in each view | 4 | [#12](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/12) |
+| [DEV-9](DEV-9-score-comparison-runs/README.md) | Score the model comparison runs in Langfuse and compare how scores show in each view | 4 | [#12](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/12) |
