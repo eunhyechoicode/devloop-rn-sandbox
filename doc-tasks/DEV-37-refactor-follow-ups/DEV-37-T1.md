@@ -16,7 +16,7 @@ Story: [DEV-37](README.md) · Jira: DEV-37-T1
 <!-- what-changed:start -->
 `tools/langfuse-test/.oxlintrc.json`: `max-lines-per-function` has `"IIFEs": true`, so immediately invoked functions are counted too. A throwaway 27-line one failed lint with the option and passed without it.
 `compare-models.ts` imports `otel.js` first, as `smoke.ts` does. The settings file now decides the SDK log level in compare-models: a shell `LANGFUSE_DEBUG` or `LANGFUSE_LOG_LEVEL` no longer sets it, and a level set in the settings file now takes effect, so SDK diagnostics can appear as well as disappear. The other scripts already read the settings file first. Evidence was a before/after of free dry runs, not an automated test.
-`runStep` takes an optional `price` that defaults to the model's price from the table, read at the same point as before; every current caller leaves it out. Only the two runStep cost tests pass a fixed test price. The no-price test and the `generation()` test still read the committed price table: they need it to parse, not its prices.
+`runStep` takes an optional `price` that defaults to the model's price from the table, read at the same point as before; both production callers (`generation()` and `compare-models.ts`) leave it out. Only the two runStep cost tests pass a fixed test price. The no-price test and the `generation()` test still read the committed price table: they need it to parse, not its prices.
 The planned pairs are pushed one by one instead of with `push(...list)`, which throws `RangeError` on a very large list.
 <!-- what-changed:end -->
 
