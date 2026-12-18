@@ -6,7 +6,7 @@ import { Verdict } from "./keepsConstraints.js";
 import { parseScoreArgs } from "./parseScoreArgs.js";
 import { scoreId } from "./scoreId.js";
 import { ScoreName } from "./ScoreName.js";
-import { sessionGenerations, type SessionGeneration } from "./sessionGenerations.js";
+import { GenerationOutcome, sessionGenerations, type SessionGeneration } from "./sessionGenerations.js";
 import { writeScore } from "./writeScore.js";
 
 const constraints = { colour: "red", action: "stops in front of a puddle" };
@@ -36,11 +36,14 @@ test("generations are paired with their item span's dataset item; constraints fe
   const fetched: string[] = [];
   const fetchConstraints = async (itemId: string) => (fetched.push(itemId), constraints);
   const observations = [span("s1", "i1"), gen("g1", "s1", "text"), gen("g2", "s1")];
-  const found = await sessionGenerations("sess", async () => observations, fetchConstraints);
+  const found = (await sessionGenerations("Session sess", async () => observations, fetchConstraints, "shot-scenes")).map((planned) => {
+    assert.equal(planned.outcome, GenerationOutcome.Score);
+    return planned.outcome === GenerationOutcome.Score ? planned.generation : assert.fail();
+  });
   assert.deepEqual(found.map((paired) => [paired.observationId, paired.traceId, paired.itemId, paired.output]), [["g1", "t-s1", "i1", "text"], ["g2", "t-s1", "i1", undefined]]);
   assert.deepEqual(fetched, ["i1"]);
-  await assert.rejects(sessionGenerations("sess", async () => [span("s1", "i1")], fetchConstraints), { message: "Session sess has no generations" });
-  await assert.rejects(sessionGenerations("sess", async () => [gen("g1", "nowhere", "text")], fetchConstraints), /g1 has no experiment item span/);
+  await assert.rejects(sessionGenerations("Session sess", async () => [span("s1", "i1")], fetchConstraints, "shot-scenes"), { message: "Session sess has no generations" });
+  await assert.rejects(sessionGenerations("Session sess", async () => [gen("g1", "nowhere", "text")], fetchConstraints, "shot-scenes"), /g1 has no experiment item span/);
 });
 
 test("verdict: the rule check's reasons are the comment; no output text fails", () => {

@@ -18,10 +18,11 @@ import { readPriceTable, type ModelEntry } from "./lib/cost/readPriceTable.js";
 import { datasetItemBody } from "./lib/datasets/datasetItemBody.js";
 import { DATASET_SUFFIX_ENV } from "./lib/datasets/datasetSuffixEnv.js";
 import { readDatasetFiles } from "./lib/datasets/readDatasetFiles.js";
+import { SCENE_DATASET } from "./lib/datasets/sceneDataset.js";
 import { serverDatasetName } from "./lib/datasets/serverDatasetName.js";
 import { isNotFound } from "./lib/http/isNotFound.js";
 import { stableJson } from "./lib/json/stableJson.js";
-import { fetchSessionObservations } from "./lib/langfuse/fetchSessionObservations.js";
+import { fetchObservations } from "./lib/langfuse/fetchObservations.js";
 import { langfuse } from "./lib/langfuse/langfuse.js";
 import { runStep } from "./lib/observe/generation.js";
 import { runScript } from "./lib/observe/runScript.js";
@@ -30,7 +31,7 @@ import { PromptLabel } from "./lib/prompts/PromptLabel.js";
 
 const PROMPT = "shot-direction";
 const LABEL = PromptLabel.Staging;
-const DATASET = "shot-scenes";
+const DATASET = SCENE_DATASET;
 const ESTIMATE_OUTPUT_TOKENS = 1500;
 const ESTIMATE_USD_DECIMALS = 4;
 const RUN_ID_RANDOM_BYTES = 2;
@@ -217,7 +218,7 @@ function printSummary(plan: RunPlan, records: RunRecords): void {
 /** Every planned pair must be in Langfuse: item span + generation under it. Calls are never repeated. */
 async function checkExport(runId: string, planned: Pair[]): Promise<string[]> {
   await flush();
-  const fetchObs = () => fetchSessionObservations(langfuse.api, runId, "core,basic,model,metadata");
+  const fetchObs = () => fetchObservations(langfuse.api, { sessionId: runId }, "core,basic,model,metadata");
   const missing = await verifyExport(fetchObs, planned);
   for (const problem of missing) console.error(`export check: ${problem} (calls are not repeated)`);
   return missing;

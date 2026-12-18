@@ -5,7 +5,11 @@
 // First: runScript reads the settings file before the Langfuse SDK loads.
 import { runScript } from "./lib/observe/runScript.js";
 import { FIRST_USER_ARGUMENT } from "./lib/args/firstUserArgument.js";
-import { fetchSessionObservations } from "./lib/langfuse/fetchSessionObservations.js";
+import { DATASET_SUFFIX_ENV } from "./lib/datasets/datasetSuffixEnv.js";
+import { readDatasetFiles } from "./lib/datasets/readDatasetFiles.js";
+import { SCENE_DATASET } from "./lib/datasets/sceneDataset.js";
+import { serverDatasetName } from "./lib/datasets/serverDatasetName.js";
+import { fetchObservations } from "./lib/langfuse/fetchObservations.js";
 import { langfuse } from "./lib/langfuse/langfuse.js";
 import { itemConstraints } from "./lib/scores/itemConstraints.js";
 import { findScoreConfigId } from "./lib/scoreConfigs/findScoreConfigId.js";
@@ -13,7 +17,7 @@ import { ConfigDataType } from "./lib/scoreConfigs/ScoreConfigDefinition.js";
 import { generationVerdict } from "./lib/scores/generationVerdict.js";
 import { parseScoreArgs, ScoreFlag } from "./lib/scores/parseScoreArgs.js";
 import { ScoreName } from "./lib/scores/ScoreName.js";
-import { sessionGenerations, type ItemConstraints } from "./lib/scores/sessionGenerations.js";
+import { GenerationOutcome, sessionGenerations, type ItemConstraints } from "./lib/scores/sessionGenerations.js";
 import { fetchFoundScores } from "./lib/scores/fetchFoundScores.js";
 import { scoreId } from "./lib/scores/scoreId.js";
 import { verifyScores } from "./lib/scores/verifyScores.js";
@@ -25,7 +29,11 @@ runScript(async () => {
   const { sessionId, write } = parseScoreArgs(process.argv.slice(FIRST_USER_ARGUMENT));
   // Looked up in both modes before any scoring: a dry run predicts --run, and a bad config writes nothing.
   const config = await findScoreConfigId(langfuse.api, ScoreName.KeepsConstraints, ConfigDataType.Boolean);
-  const generations = await sessionGenerations(sessionId, () => fetchSessionObservations(langfuse.api, sessionId, OBSERVATION_FIELDS), fetchConstraints);
+  // The item a trace's root span names is resolved like compare-models resolves its dataset.
+  const datasetName = serverDatasetName(SCENE_DATASET, process.env[DATASET_SUFFIX_ENV], readDatasetFiles().map((file) => file.name));
+  const fetchObs = () => fetchObservations(langfuse.api, { sessionId }, OBSERVATION_FIELDS);
+  const planned = await sessionGenerations(`Session ${sessionId}`, fetchObs, fetchConstraints, datasetName);
+  const generations = planned.flatMap((entry) => (entry.outcome === GenerationOutcome.Score ? [entry.generation] : []));
   console.log(`session ${sessionId} | ${generations.length} generations | ${write ? "writing" : "dry run"} | scores linked to config ${config.name}`);
   for (const generation of generations) {
     const result = generationVerdict(generation);
