@@ -5,11 +5,14 @@ import { costFromUsage } from "../cost/costFromUsage.js";
 import { modelPrice } from "../cost/modelPrice.js";
 import type { ModelPrice } from "../cost/readPriceTable.js";
 import { MILLISECONDS_PER_SECOND } from "../time/millisecondsPerSecond.js";
+import { generationRef, type GenerationRef } from "./GenerationRef.js";
 import type { StepResult } from "./StepResult.js";
 
 /** What happened in one model call. Only a step with `ok: true` has a value. */
 export type StepOutcome<T> = {
   name: string;
+  /** The generation's IDs and start time, so a score step can score it without reading it back. */
+  generation: GenerationRef;
   ms: number;
   usage?: Record<string, number>;
   costDetails?: Record<string, number>;
@@ -28,9 +31,9 @@ export async function runStep<T>(
   // out and get the model's price from the table; a test passes a fixed one.
   price: ModelPrice | undefined = modelPrice(attrs.model),
 ): Promise<StepOutcome<T>> {
-  const observation = startObservation(name, attrs, { asType: "generation" });
-  const started = Date.now();
-  const step: StepContext = { name, observation, price, started };
+  const startTime = new Date();
+  const observation = startObservation(name, attrs, { asType: "generation", startTime });
+  const step: StepContext = { name, observation, price, started: startTime.getTime(), generation: generationRef(observation, startTime) };
   let outcome: StepOutcome<T>;
   try {
     const stepResult = await call();
@@ -45,7 +48,7 @@ export async function runStep<T>(
 }
 
 /** What recordSuccess and recordError need about the running step. */
-type StepContext = { name: string; observation: LangfuseGeneration; price: ModelPrice | undefined; started: number };
+type StepContext = { name: string; observation: LangfuseGeneration; price: ModelPrice | undefined; started: number; generation: GenerationRef };
 
 /** The one success update. If it throws, runStep records the error instead. */
 function recordSuccess<T>(step: StepContext, attrsMetadata: LangfuseGenerationAttributes["metadata"], stepResult: StepResult<T>): StepOutcome<T> {
@@ -53,7 +56,7 @@ function recordSuccess<T>(step: StepContext, attrsMetadata: LangfuseGenerationAt
   // No price or no token counts: no costDetails at all, never a cost of 0.
   const costDetails = costFromUsage(step.price, stepResult.usage);
   step.observation.update({ output: stepResult.output, usageDetails: stepResult.usage, ...(costDetails && { costDetails }), metadata });
-  return { name: step.name, ms: Date.now() - step.started, usage: stepResult.usage, costDetails, ok: true, value: stepResult.value };
+  return { name: step.name, generation: step.generation, ms: Date.now() - step.started, usage: stepResult.usage, costDetails, ok: true, value: stepResult.value };
 }
 
 /** The one error update. */
@@ -62,7 +65,7 @@ function recordError<T>(step: StepContext, error: unknown): StepOutcome<T> {
   const usage = (error as { usage?: Record<string, number> })?.usage;
   const costDetails = costFromUsage(step.price, usage);
   step.observation.update({ level: "ERROR", statusMessage: errorText(error), usageDetails: usage, ...(costDetails && { costDetails }) });
-  return { name: step.name, ms: Date.now() - step.started, usage, costDetails, ok: false, error };
+  return { name: step.name, generation: step.generation, ms: Date.now() - step.started, usage, costDetails, ok: false, error };
 }
 
 /** Printed after the observation has ended. */
@@ -77,9 +80,13 @@ export async function generation<T>(
   attrs: LangfuseGenerationAttributes,
   call: () => Promise<StepResult<T>>,
 ): Promise<T> {
-  const outcome = await runStep(name, attrs, call);
+  return stepValue(await runStep(name, attrs, call));
+}
+
+/** The value of a step, or its error thrown with the step's name, as generation() does. */
+export function stepValue<T>(outcome: StepOutcome<T>): T {
   if (outcome.ok) return outcome.value;
-  if (outcome.error instanceof Error) Object.assign(outcome.error, { step: name }); // trace() reports which step failed
+  if (outcome.error instanceof Error) Object.assign(outcome.error, { step: outcome.name }); // trace() reports which step failed
   throw outcome.error;
 }
 

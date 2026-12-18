@@ -21,3 +21,4 @@ report, and what the reviews found.
 | [DEV-50](DEV-50-sync-score-configs/README.md) | Create Langfuse score configs from code (sync-score-configs) instead of the UI | 2 | [#15](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/15) |
 | [DEV-53](DEV-53-score-config-id/README.md) | score-run attaches the keeps_constraints score config ID | 2 | [#16](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/16) |
 | [DEV-56](DEV-56-pin-python-version/README.md) | Pin the project's Python version to 3.14.3 in .tool-versions | 1 | [#17](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/17) |
+| [DEV-58](DEV-58-score-run-trace/README.md) | score-run A: score single traces (--trace) and the scene text from gemini-text | 3 | [#18](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/18) |
