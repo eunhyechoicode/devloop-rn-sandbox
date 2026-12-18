@@ -26,6 +26,8 @@ test("invalid definitions are refused, naming the config", () => {
   const refused: [string, RegExp][] = [
     ["configs: []", /configs must be a non-empty list/],
     ["configs:\n  - data_type: BOOLEAN", /configs\[0\]: name must be/],
+    ["configs:\n  - {name: \"a/b\", data_type: BOOLEAN}", /configs\[0\]: name must be 1 to 80/],
+    [`configs:\n  - {name: ${"x".repeat(81)}, data_type: BOOLEAN}`, /configs\[0\]: name must be 1 to 80/],
     ["configs:\n  - {name: a, data_type: TEXT}", /score config a: data_type must be one of BOOLEAN, NUMERIC/],
     ["configs:\n  - {name: a, data_type: BOOLEAN, min_value: 1}", /score config a: min_value and max_value are only for NUMERIC/],
     ["configs:\n  - {name: a, data_type: NUMERIC, max_value: five}", /score config a: min_value and max_value must be numbers/],

@@ -7,6 +7,7 @@
     "smoke": "tsx src/smoke.ts",
     "sync-prompts": "tsx src/sync-prompts.ts",
     "sync-datasets": "tsx src/sync-datasets.ts",
+    "sync-score-configs": "tsx src/sync-score-configs.ts",
     "compare-models": "tsx src/compare-models.ts",
     "score-run": "tsx src/score-run.ts",
     "gemini-text": "tsx src/gemini-text.ts",

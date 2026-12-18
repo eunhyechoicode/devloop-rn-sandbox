@@ -28,3 +28,15 @@ test("without write nothing is created, even when configs are missing or differ"
   assert.deepEqual(plan.map((entry) => entry.action), [ConfigAction.Create, ConfigAction.Mismatch]);
   assert.deepEqual(fake.created, []);
 });
+
+test("a create that fails part-way names what was created before it and what failed", async () => {
+  const fake = fakeScoreConfigsApi([]);
+  const third = { name: "third", dataType: ConfigDataType.Boolean };
+  let calls = 0;
+  fake.api.scoreConfigs.create = (async (request: unknown) => {
+    if (++calls === 2) throw new Error("server said no");
+    return request;
+  }) as never;
+  await assert.rejects(syncScoreConfigs(fake.api, [keeps, quality, third], true), { message: "created: keeps_constraints; failed: human_quality: server said no" });
+  assert.equal(calls, 2);
+});

@@ -7,6 +7,8 @@ import { ConfigDataType, type ScoreConfigDefinition } from "./ScoreConfigDefinit
 
 const CONFIG_FILE = join(dirname(fileURLToPath(import.meta.url)), "../../../score-configs/score-configs.yaml");
 const DATA_TYPES: string[] = Object.values(ConfigDataType);
+/** The API's rule for a config name: at most 80 letters, digits, underscores, spaces, periods, parentheses or hyphens. */
+const CONFIG_NAME = /^[A-Za-z0-9_ .()-]{1,80}$/;
 
 /** Read and check the score config definitions before any network call. Errors name the config. */
 export function readScoreConfigFile(path = CONFIG_FILE): ScoreConfigDefinition[] {
@@ -24,7 +26,9 @@ export function readScoreConfigFile(path = CONFIG_FILE): ScoreConfigDefinition[]
 
 function parseConfig(fields: Record<string, unknown>, where: string): ScoreConfigDefinition {
   const { name, data_type: dataType, min_value: minValue, max_value: maxValue, description } = fields;
-  if (typeof name !== "string" || !name.trim()) throw new Error(`${where}: name must be a non-empty string`);
+  if (typeof name !== "string" || !name.trim() || !CONFIG_NAME.test(name)) {
+    throw new Error(`${where}: name must be 1 to 80 letters, digits, underscores, spaces, periods, parentheses or hyphens`);
+  }
   const fail = (message: string): never => {
     throw new Error(`score config ${name}: ${message}`);
   };

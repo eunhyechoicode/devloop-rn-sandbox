@@ -1,4 +1,5 @@
 import { ConfigAction, type ConfigPlanEntry } from "./ConfigPlan.js";
+import { createMissingConfigs } from "./createMissingConfigs.js";
 import { fetchScoreConfigs, type ScoreConfigsApi } from "./fetchScoreConfigs.js";
 import { planScoreConfigs } from "./planScoreConfigs.js";
 import type { ScoreConfigDefinition } from "./ScoreConfigDefinition.js";
@@ -13,10 +14,6 @@ export async function syncScoreConfigs(api: ScoreConfigsApi, definitions: ScoreC
   if (!write) return plan;
   const mismatches = plan.flatMap((entry) => (entry.action === ConfigAction.Mismatch ? [`${entry.definition.name}: ${entry.differences.join("; ")}`] : []));
   if (mismatches.length) throw new Error(`Score configs differ from the file, nothing created:\n${mismatches.join("\n")}`);
-  for (const entry of plan) {
-    if (entry.action !== ConfigAction.Create) continue;
-    const { name, dataType, minValue, maxValue, description } = entry.definition;
-    await api.scoreConfigs.create({ name, dataType, minValue, maxValue, description });
-  }
+  await createMissingConfigs(api, plan);
   return plan;
 }
