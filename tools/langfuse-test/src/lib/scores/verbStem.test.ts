@@ -8,6 +8,9 @@ test("regular forms of one verb share a stem; doubled consonants and a final e a
     ["pulls", "pull", "pulling", "pulled"],
     ["flips", "flip", "flipping", "flipped"],
     ["closes", "close", "closing", "closed"],
+    ["passes", "pass", "passing", "passed"],
+    ["crosses", "cross", "crossing", "crossed"],
+    ["carries", "carry", "carrying", "carried"],
   ];
   for (const forms of verbs) assert.equal(new Set(forms.map(verbStem)).size, 1, forms.join(" "));
 });
