@@ -134,7 +134,7 @@ npm run score-run -- --session <id> --run   # again: still 12, the scores were o
   word, and the text has at most two sentences. `camera_moves` is not checked. A generation
   without output text fails. A mock run scores `false` on every generation: the mock text has
   neither the colour nor the action word.
-- Known limits: a session is read as one page of at most 1000 observations. Sentences are counted at
+- Known limits: sentences are counted at
   `.`, `!` and `?`, so quotes, markdown, numbered lists and abbreviations can be miscounted.
 
 Scoring by hand (`human_quality`, in the Langfuse UI; no setup script):
