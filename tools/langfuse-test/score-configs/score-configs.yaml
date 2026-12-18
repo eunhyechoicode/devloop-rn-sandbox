@@ -1,0 +1,13 @@
+# Score configs in Langfuse. Edit here; the sync creates a missing config and never updates,
+# archives or deletes one. Names must match ScoreName in src/lib/scores/ScoreName.ts.
+# data_type: BOOLEAN or NUMERIC; min_value and max_value only for NUMERIC.
+configs:
+  - name: keeps_constraints
+    data_type: BOOLEAN
+    description: Rule check written by score-run; the comment gives one reason per rule.
+
+  - name: human_quality
+    data_type: NUMERIC
+    min_value: 1
+    max_value: 5
+    description: Hand score of a generated shot, from 1 (poor) to 5 (excellent).

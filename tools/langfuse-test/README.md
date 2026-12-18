@@ -34,6 +34,7 @@ npm run sync-prompts   # 2. push prompts/*.yaml to Langfuse, only when changed
 npm run gemini-text    # 3. staging prompt → Gemini text model, traced with prompt version
 npm run gemini-video   # 4. Gemini writes a video prompt → Gemini Omni 360p video (paid)
 npm run score-run -- --session <id>   # rule-check scores for a compare-models session; dry run without --run
+npm run sync-score-configs   # score configs from score-configs/score-configs.yaml; dry run without --run
 npm test               # unit tests of the harness (node:test, no network)
 npm run lint           # oxlint: no one-letter names, no unnamed numbers, functions of at most 25 lines;
                        # *.test.ts may use plain numbers and longer functions (one-letter names still fail)
@@ -42,6 +43,7 @@ npm run lint           # oxlint: no one-letter names, no unnamed numbers, functi
 Tests: one test file per module, next to it (`foo.ts` → `foo.test.ts`); when a module changes,
 add or update its tests there. Some older test files still cover several modules of one folder.
 
+- `score-configs/score-configs.yaml` defines the score configs (`keeps_constraints`, `human_quality`).
 - `prompts/` is the source of truth for fixed prompts. Edit the YAML and re-run
   `sync-prompts`; do not edit these prompts in the Langfuse UI.
 - `GEMINI_TEXT_MODEL` (settings file) picks the text model (default `gemini-3.8-flash`),
@@ -146,9 +148,21 @@ npm run score-run -- --session <id> --run   # again: still 12, the scores were o
   do not match, and the verb stem is crude: skis and sky share a stem, while agrees and agreed,
   or focus and focuses, do not.
 
-Scoring by hand (`human_quality`, in the Langfuse UI; no setup script):
-1. In the project settings, find the score configs and create a numeric config named
-   `human_quality` with minimum 1 and maximum 5.
+Score configs come from `score-configs/score-configs.yaml`:
+
+```bash
+npm run sync-score-configs          # dry run: one line per config, nothing written
+npm run sync-score-configs -- --run # creates the missing configs
+```
+
+- `would create` / `created`: no config of that name exists in Langfuse, archived or not.
+- `already present`: data type, minimum and maximum agree (the description is not compared).
+- `mismatch`: a config of that name has other settings. The command exits non-zero and creates
+  nothing, not even the missing configs; fix it by hand. Configs are never updated or deleted.
+- The configs show in the project settings, under score configs.
+
+Scoring by hand (`human_quality`, in the Langfuse UI):
+1. Create the config with `sync-score-configs` (above).
 2. Open the trace, select the generation inside it, and use the annotate action on that
    generation to give `human_quality` a value.
    Score the generation, not the trace: the rule-check scores are on generations too.
