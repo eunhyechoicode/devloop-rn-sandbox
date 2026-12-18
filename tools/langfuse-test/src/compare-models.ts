@@ -1,6 +1,8 @@
 // Compare Gemini text models on the same scenes and the same prompt version. One execution makes
 // one Experiment run per model on the dataset, and every trace shares one session ID and the tags
 // `compare-models` (`compare-models-mock` for --mock) + run ID. Default is a dry run; only --run pays.
+// First: the settings file is read and shell LANGFUSE_* values are dropped before the Langfuse SDK loads.
+import { flush } from "./lib/langfuse/otel.js";
 import { randomBytes } from "node:crypto";
 import type { TextPromptClient } from "@langfuse/client";
 import { propagateAttributes, startObservation } from "@langfuse/tracing";
@@ -18,7 +20,6 @@ import { serverDatasetName } from "./lib/datasets/serverDatasetName.js";
 import { isNotFound } from "./lib/http/isNotFound.js";
 import { stableJson } from "./lib/json/stableJson.js";
 import { langfuse } from "./lib/langfuse/langfuse.js";
-import { flush } from "./lib/langfuse/otel.js";
 import { runStep } from "./lib/observe/generation.js";
 import { runScript } from "./lib/observe/runScript.js";
 import type { StepResult } from "./lib/observe/StepResult.js";
@@ -169,7 +170,8 @@ async function runOneModel(plan: RunPlan, callModel: ModelCaller, model: string,
   const { dataset, prompt, runId, mode } = plan;
   const runName = `${PROMPT}-v${prompt.version}-${model}-${runStamp(new Date())}`;
   records.runNames.push(runName);
-  records.planned.push(...dataset.items.map((item) => ({ model, runName, itemId: item.id })));
+  // One push per item, not push(...list): a spread of a very large list throws RangeError.
+  for (const item of dataset.items) records.planned.push({ model, runName, itemId: item.id });
   const sink: ItemSink = { rows: records.rows, failedCalls: [] };
   const result = await dataset.runExperiment({
     name: `compare-models ${model}`,

@@ -4,7 +4,7 @@
   "rules": {
     "id-length": ["error", { "min": 2, "exceptions": ["i", "T"] }],
     "no-magic-numbers": ["error", { "ignore": [0, 1], "ignoreEnums": true, "detectObjects": true }],
-    "max-lines-per-function": ["error", { "max": 25, "skipBlankLines": true, "skipComments": true }]
+    "max-lines-per-function": ["error", { "max": 25, "skipBlankLines": true, "skipComments": true, "IIFEs": true }]
   },
   "overrides": [
     {
