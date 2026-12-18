@@ -8,6 +8,7 @@ Expo app used as the target repository for [cao-devloop-kit](https://github.com/
 - `tools/langfuse-test/`: TypeScript scripts that send traces, prompts, datasets and scores to a local Langfuse (see its README);
 - `infra/langfuse/`: scripts that install and start that local Langfuse with Docker Compose;
 - `doc-tasks/`: one folder of task records per finished Story.
+- `.tool-versions`: pins the project's Python version (3.14.3).
 
 ## Checks
 
