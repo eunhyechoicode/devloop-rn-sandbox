@@ -22,3 +22,4 @@ report, and what the reviews found.
 | [DEV-53](DEV-53-score-config-id/README.md) | score-run attaches the keeps_constraints score config ID | 2 | [#16](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/16) |
 | [DEV-56](DEV-56-pin-python-version/README.md) | Pin the project's Python version to 3.14.3 in .tool-versions | 1 | [#17](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/17) |
 | [DEV-58](DEV-58-score-run-trace/README.md) | score-run A: score single traces (--trace) and the scene text from gemini-text | 3 | [#18](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/18) |
+| [DEV-59](DEV-59-video-scores/README.md) | Score the video workflow in the same run: prompt rule, file check and a paid model judge | 3 | [#19](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/19) |
