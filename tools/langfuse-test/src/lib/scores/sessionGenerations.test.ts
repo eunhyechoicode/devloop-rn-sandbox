@@ -43,3 +43,12 @@ test("a draft-gemini without a scene item, or without a start time, is an error 
   await assert.rejects(plan([root("shot-gemini-text", { shot_id: "sh012" }), noStart]), { message: "Generation g1 has no start time (draft-gemini)" });
   await assert.rejects(plan([root("shot-gemini-text", { shot_id: "sh012" })]), { message: "Trace t1 has no generations" });
 });
+
+test("a generation named after an inherited object property is skipped and fetches no constraints", async () => {
+  const fetched: string[] = [];
+  const names = ["constructor", "toString", "hasOwnProperty", "__proto__"];
+  const observations = [root("shot-gemini-text", { shot_id: "sh012" }), ...names.map((name, index) => child(`g${index}`, name))];
+  const planned = await sessionGenerations("Trace t1", async () => observations, async (itemId) => (fetched.push(itemId), { colour: "red", action: "stops" }), "shot-scenes");
+  assert.deepEqual(planned.map((entry) => entry.outcome === GenerationOutcome.Skip && [entry.name, entry.reason]), names.map((name) => [name, "no rule for this generation name"]));
+  assert.deepEqual(fetched, []);
+});

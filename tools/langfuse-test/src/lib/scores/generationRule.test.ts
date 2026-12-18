@@ -8,4 +8,5 @@ test("only draft-gemini has a score; known names skip with their reason, others 
   assert.deepEqual(generationRule("render-video"), { skip: "a video, scored by hand" });
   assert.deepEqual(generationRule("mock-script"), { skip: "fixed mock text from the smoke script" });
   assert.deepEqual(generationRule("Draft-Gemini"), { skip: NO_RULE_REASON });
+  for (const inherited of ["constructor", "toString", "hasOwnProperty", "__proto__"]) assert.deepEqual(generationRule(inherited), { skip: NO_RULE_REASON }, inherited);
 });

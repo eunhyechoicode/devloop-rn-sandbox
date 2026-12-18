@@ -13,4 +13,7 @@ test("the experiment item span comes first, then the root span's shot_id, only f
   assert.equal(sceneItemId(generation, [root], "shot-scenes-test"), "shot-scenes-test.sh012");
   assert.equal(sceneItemId(generation, [{ ...root, traceId: "t2" }], "shot-scenes"), undefined);
   assert.equal(sceneItemId(generation, [{ ...root, input: { shot_id: "" } }], "shot-scenes"), undefined);
+  const otherRoot: Obs = { ...root, id: "other", input: { scene: "no shot id" } };
+  assert.equal(sceneItemId(generation, [otherRoot, root], "shot-scenes"), "shot-scenes.sh012");
+  assert.equal(sceneItemId(generation, [root, otherRoot], "shot-scenes"), "shot-scenes.sh012");
 });
