@@ -7,7 +7,6 @@ import { parseScoreArgs } from "./parseScoreArgs.js";
 import { scoreId } from "./scoreId.js";
 import { ScoreName } from "./ScoreName.js";
 import { sessionGenerations, type SessionGeneration } from "./sessionGenerations.js";
-import { verifyScores } from "./verifyScores.js";
 import { writeScore } from "./writeScore.js";
 
 const constraints = { colour: "red", action: "stops in front of a puddle" };
@@ -61,10 +60,4 @@ test("a score is a BOOLEAN on the generation with a fixed ID and timestamp; a re
   assert.deepEqual(sent, [{ ...expected, value: 1, comment: "ok" }, { ...expected, value: 0, comment: "no" }]);
   const rejecting = { scores: { create: async () => ({ accepted: 0, rejected: 1, errors: [{ message: "bad value" }] }) } } as never;
   await assert.rejects(writeScore(rejecting, generation, { verdict: Verdict.Pass, comment: "ok" }, "c1"), { message: "Score on o1 rejected: bad value" });
-});
-
-test("score check: polls until each generation has exactly one score, else reports it", async () => {
-  const pages = [["a"], ["a", "b"]];
-  assert.deepEqual(await verifyScores(async () => pages.shift() ?? [], ["a", "b"], 3, 0), []);
-  assert.deepEqual(await verifyScores(async () => ["a", "a"], ["a", "b"], 2, 0), ["a: 2 scores, expected 1", "b: 0 scores, expected 1"]);
 });

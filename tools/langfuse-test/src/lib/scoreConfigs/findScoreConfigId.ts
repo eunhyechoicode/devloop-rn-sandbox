@@ -1,8 +1,9 @@
 import { fetchScoreConfigs, type ScoreConfigsApi } from "./fetchScoreConfigs.js";
+import type { ScoreName } from "../scores/ScoreName.js";
 import type { ConfigDataType } from "./ScoreConfigDefinition.js";
 
 /** The score config a score is linked to. */
-export type ScoreConfigRef = { name: string; id: string };
+export type ScoreConfigRef = { name: ScoreName; id: string };
 
 const SYNC_HINT = "run npm run sync-score-configs -- --run";
 
@@ -11,7 +12,7 @@ const SYNC_HINT = "run npm run sync-score-configs -- --run";
  * type. Anything else is an error, never a silent pick: no config at all (sync it), only archived
  * ones (unarchive one by hand), several active ones (archive all but one), or another data type.
  */
-export async function findScoreConfigId(api: ScoreConfigsApi, name: string, dataType: ConfigDataType): Promise<ScoreConfigRef> {
+export async function findScoreConfigId(api: ScoreConfigsApi, name: ScoreName, dataType: ConfigDataType): Promise<ScoreConfigRef> {
   const sameName = (await fetchScoreConfigs(api)).filter((config) => config.name === name);
   const active = sameName.filter((config) => !config.isArchived);
   const fail = (problem: string): never => {
