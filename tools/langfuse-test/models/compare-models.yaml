@@ -35,3 +35,12 @@ models:
       input_usd_per_1m: 1.50
       output_usd_per_1m: 7.50
       checked: "2026-12-17"
+
+  - id: gemini-decision-2
+    role: the video judge of gemini-video (Decisions API); not a text model
+    compared: false # compare-models leaves it out; it is listed here for its price
+    price:
+      input_usd_per_1m: 0.10
+      output_usd_per_1m: 0 # the Decisions API generates no output tokens
+      checked: "2026-12-18"
+      note: price set with the decision to use this judge, not read from the pricing page here

@@ -29,7 +29,7 @@ test("a single-script trace: draft-gemini is scored with the item its root span'
 
 test("a video trace scores its prompt with the word limit and skips the video; a smoke trace is skipped", async () => {
   const video = await plan([root("shot-gemini-video", { shot_id: "sh012" }), child("g1", "write-video-prompt"), child("g2", "render-video")]);
-  assert.deepEqual(video.map((entry) => entry.outcome === GenerationOutcome.Score ? entry.generation.lengthLimit : entry.reason), [VIDEO_PROMPT_LIMIT, "a video, scored by hand"]);
+  assert.deepEqual(video.map((entry) => entry.outcome === GenerationOutcome.Score ? entry.generation.lengthLimit : entry.reason), [VIDEO_PROMPT_LIMIT, "a video: judged in the gemini-video run, then scored by hand"]);
   const smoke = await plan([root("shot-smoke", { shot_id: "sh012" }), child("g1", "mock-script")]);
   assert.deepEqual(smoke, [{ outcome: GenerationOutcome.Skip, observationId: "g1", name: "mock-script", reason: "fixed mock text from the smoke script" }]);
 });

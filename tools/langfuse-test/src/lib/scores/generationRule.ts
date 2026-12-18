@@ -14,7 +14,8 @@ const RULES = new Map<string, GenerationRule>([
   ["draft-gemini", { score: ScoreName.KeepsConstraints, length: SHOT_TEXT_LIMIT }],
   ["write-video-prompt", { score: ScoreName.KeepsConstraints, length: VIDEO_PROMPT_LIMIT }],
   ["mock-script", { skip: "fixed mock text from the smoke script" }],
-  ["render-video", { skip: "a video, scored by hand" }],
+  ["render-video", { skip: "a video: judged in the gemini-video run, then scored by hand" }],
+  ["judge-video", { skip: "the video judge's own call, made only in the gemini-video run" }],
 ]);
 
 export function generationRule(name: string): GenerationRule {

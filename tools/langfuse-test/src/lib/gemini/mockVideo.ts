@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Decide } from "../judge/videoJudge.js";
 import type { StepResult } from "../observe/StepResult.js";
 import type { RequestedVideo } from "../video/checkVideoFile.js";
 import type { Video } from "./geminiVideo.js";
@@ -19,3 +20,7 @@ export async function mockVideo(): Promise<StepResult<Video>> {
   const video = { base64: readFileSync(MOCK_VIDEO_FILE).toString("base64"), mime: MOCK_VIDEO_MIME };
   return { value: video, output: null, metadata: { mock: true } };
 }
+
+const MOCK_DECISION_FILE = join(dirname(fileURLToPath(import.meta.url)), "../../../fixtures/mock-decision.json");
+/** The mock judge: a fixed answer (quality level 3, so score 4) through the same parsing and score path. */
+export const mockDecide: Decide = async () => JSON.parse(readFileSync(MOCK_DECISION_FILE, "utf8"));

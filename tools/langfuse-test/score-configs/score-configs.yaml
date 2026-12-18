@@ -11,3 +11,9 @@ configs:
     min_value: 1
     max_value: 5
     description: Hand score of a generated shot, from 1 (poor) to 5 (excellent).
+
+  - name: video_judge
+    data_type: NUMERIC
+    min_value: 1
+    max_value: 5
+    description: Model judgment of a rendered video by gemini-decision-2, from 1 (poor) to 5 (excellent); the comment gives four yes/no checks.

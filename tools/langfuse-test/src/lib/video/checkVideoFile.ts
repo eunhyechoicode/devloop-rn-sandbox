@@ -53,7 +53,8 @@ export function fileCheckLine({ passed, requested, measured, failures }: FileChe
   return `file check: ${passed ? "pass" : `fail (${failures.join("; ")})`} | measured ${shown} | requested ${requested.resolution}, ${requested.duration}`;
 }
 
-/** The check in the trace: its own span after render-video, with the same values. */
+/** The check in the trace (its own span after render-video, with the same values) and its printed line. */
 export function recordFileCheck(check: FileCheck): void {
+  console.log(fileCheckLine(check));
   startObservation("check-video-file", { input: check.requested, output: check, level: check.passed ? "DEFAULT" : "WARNING" }).end();
 }

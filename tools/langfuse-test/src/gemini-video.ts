@@ -1,13 +1,16 @@
 // 4. Gemini writes a video prompt (dynamic prompt), scored in the run (keeps_constraints, 60 words) →
 //    Gemini Omni renders a short video → the file is saved under outputs/<run_id>/ and checked with
-//    ffprobe → it waits for a hand score. The whole run is one trace. Paid. --mock calls no model: fixed prompt text and a fixed small video file.
+//    ffprobe → gemini-decision-2 judges it (video_judge) → it waits for a hand score. The whole run is one trace. Paid. --mock calls no model: fixed prompt text and a fixed small video file.
 import { randomUUID } from "node:crypto";
 import { FIRST_USER_ARGUMENT } from "./lib/args/firstUserArgument.js";
 import { MockFlag, parseMockArgs, RunMode, runTraceOptions } from "./lib/args/parseMockArgs.js";
 import { TEXT_MODEL, VIDEO_MODEL } from "./lib/gemini/geminiModels.js";
 import type { Video } from "./lib/gemini/geminiVideo.js";
 import { mockText, type ModelCaller } from "./lib/gemini/mockText.js";
-import { MOCK_VIDEO_REQUEST, mockVideo } from "./lib/gemini/mockVideo.js";
+import { MOCK_VIDEO_REQUEST, mockDecide, mockVideo } from "./lib/gemini/mockVideo.js";
+import { judgeVideo, type Decide } from "./lib/judge/videoJudge.js";
+import { findScoreConfigId } from "./lib/scoreConfigs/findScoreConfigId.js";
+import { ConfigDataType } from "./lib/scoreConfigs/ScoreConfigDefinition.js";
 import { langfuse } from "./lib/langfuse/langfuse.js";
 import { runStep, stepValue } from "./lib/observe/generation.js";
 import { runScript } from "./lib/observe/runScript.js";
@@ -21,7 +24,7 @@ import { getPrompt } from "./lib/prompts/getPrompt.js";
 import { sceneScoring, scoreTraceOutcome, type SceneScoring } from "./lib/scores/sceneScoring.js";
 import { ScoreName } from "./lib/scores/ScoreName.js";
 import { ScoreStepResult } from "./lib/scores/scoreStep.js";
-import { checkVideoFile, fileCheckLine, recordFileCheck, type RequestedVideo } from "./lib/video/checkVideoFile.js";
+import { checkVideoFile, recordFileCheck, type RequestedVideo } from "./lib/video/checkVideoFile.js";
 import { requireFfprobe } from "./lib/video/ffprobe.js";
 import { SCENE, SHOT_ID } from "./sampleShot.js";
 
@@ -33,20 +36,21 @@ const runId = randomUUID();
 const input = { scene: SCENE, shot_id: SHOT_ID, run_id: runId };
 
 /** The two model calls of a run: the paid Gemini ones, or the mocks. */
-type Models = { text: ModelCaller; video: (prompt: string) => Promise<StepResult<Video>> };
+type Models = { text: ModelCaller; video: (prompt: string) => Promise<StepResult<Video>>; decide: Decide };
 
-/** What one run works with: its models, what it scores against and what the render is asked for. */
-type VideoRun = { models: Models; scoring: SceneScoring; requested: RequestedVideo };
+/** What one run works with: its models, what it scores against, the judge's config and what the render is asked for. */
+type VideoRun = { models: Models; scoring: SceneScoring; judgeConfigId: string; requested: RequestedVideo };
 
 runScript(async () => {
   const mode = parseMockArgs(SCRIPT, process.argv.slice(FIRST_USER_ARGUMENT));
   await requireFfprobe(); // each saved video is checked with it: missing stops the run before any model call
   // Before any model call: the score config and the scene's constraints, from the dataset score-run reads.
   const scoring = await sceneScoring(langfuse.api, SHOT_ID, mode === RunMode.Mock ? MockFlag.Mock : undefined);
+  const judgeConfig = await findScoreConfigId(langfuse.api, ScoreName.VideoJudge, ConfigDataType.Numeric);
   const isMock = mode === RunMode.Mock;
   if (isMock) console.log(`mock: the fixed video is ${MOCK_VIDEO_REQUEST.resolution}, ${MOCK_VIDEO_REQUEST.duration}; GEMINI_VIDEO_RESOLUTION and GEMINI_VIDEO_DURATION are not used`);
-  const models = isMock ? { text: mockText, video: mockVideo } : await paidModels();
-  const run: VideoRun = { models, scoring, requested: isMock ? MOCK_VIDEO_REQUEST : { resolution: RESOLUTION, duration: DURATION } };
+  const models = isMock ? { text: mockText, video: mockVideo, decide: mockDecide } : await paidModels();
+  const run: VideoRun = { models, scoring, judgeConfigId: judgeConfig.id, requested: isMock ? MOCK_VIDEO_REQUEST : { resolution: RESOLUTION, duration: DURATION } };
   await trace("shot-gemini-video", runTraceOptions(SCRIPT, mode, input), (traceId) => videoRun(run, traceId));
 });
 
@@ -54,7 +58,8 @@ runScript(async () => {
 async function paidModels(): Promise<Models> {
   const { geminiText } = await import("./lib/gemini/geminiText.js");
   const { geminiVideo } = await import("./lib/gemini/geminiVideo.js");
-  return { text: geminiText, video: (prompt) => geminiVideo(VIDEO_MODEL, prompt, { resolution: RESOLUTION, duration: DURATION }) };
+  const { geminiDecide } = await import("./lib/gemini/geminiDecide.js");
+  return { text: geminiText, decide: geminiDecide, video: (prompt) => geminiVideo(VIDEO_MODEL, prompt, { resolution: RESOLUTION, duration: DURATION }) };
 }
 
 /** Prompt, prompt score, render, save, file check, waiting line; the exit code from all that failed, at the end. */
@@ -77,9 +82,10 @@ async function videoRun(run: VideoRun, traceId: string) {
   }));
   const check = await checkVideoFile(file.path, run.requested);
   recordFileCheck(check);
-  console.log(fileCheckLine(check));
+  const judge = { decide: run.models.decide, api: langfuse.api, configId: run.judgeConfigId, scene: SCENE, videoPath: file.path, render: rendered.generation };
+  const judged = await judgeVideo({ ...judge, hasVideoStream: check.measured?.hasVideo !== false }); // a failed judge is printed, never thrown
   console.log(`waiting for a hand score: ${ScoreName.HumanQuality} on render-video ${rendered.generation.observationId} in trace ${traceId}`);
-  if (scoreFailed || !metadataSaved || !check.passed) process.exitCode = 1;
+  if (scoreFailed || !metadataSaved || !check.passed || !judged) process.exitCode = 1;
   return { path: file.path, bytes: file.bytes, sha256: file.sha256 };
 }
 
