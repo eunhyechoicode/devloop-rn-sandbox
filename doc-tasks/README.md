@@ -19,3 +19,4 @@ report, and what the reviews found.
 | [DEV-42](DEV-42-tidy-repo/README.md) | Tidy the repo before further work: public text, root app leftovers, score-run follow-ups, shellcheck | 4 | [#13](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/13) |
 | [DEV-47](DEV-47-action-word-stem/README.md) | keeps_constraints: match the action word by its stem, not the exact form | 2 | [#14](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/14) |
 | [DEV-50](DEV-50-sync-score-configs/README.md) | Create Langfuse score configs from code (sync-score-configs) instead of the UI | 2 | [#15](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/15) |
+| [DEV-53](DEV-53-score-config-id/README.md) | score-run attaches the keeps_constraints score config ID | 2 | [#16](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/16) |

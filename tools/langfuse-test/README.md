@@ -111,6 +111,22 @@ In Langfuse:
 `score-run` puts one `keeps_constraints` score on every generation of one compare-models session.
 It makes no model call and needs only the session ID that compare-models prints (`session <id> | ...`).
 
+First create the score configs, from `score-configs/score-configs.yaml`:
+
+```bash
+npm run sync-score-configs          # dry run: one line per config, nothing written
+npm run sync-score-configs -- --run # creates the missing configs
+```
+
+- `would create` / `created`: no config of that name exists in Langfuse, archived or not.
+- `already present`: data type, minimum and maximum agree (the description is not compared).
+- `mismatch`: a config of that name has other settings. The command exits non-zero and creates
+  nothing, not even the missing configs; fix it by hand. Configs are never updated or deleted.
+- The configs show in the project settings, under score configs.
+
+Then score; each score carries the ID of the `keeps_constraints` config. In both modes score-run first
+looks the config up and stops with a hint to run `sync-score-configs -- --run` when it is missing.
+
 ```bash
 npm run score-run -- --session <id>         # dry run: session, generation count, each verdict; writes nothing
 npm run score-run -- --session <id> --run   # writes the scores, then reads them back
@@ -121,7 +137,8 @@ Free check on a mock session:
 ```bash
 LF_DATASET_SUFFIX=-test npm run sync-datasets
 LF_DATASET_SUFFIX=-test npm run compare-models -- --mock   # note the session ID it prints
-npm run score-run -- --session <id> --run   # score check: 12 generations, 12 keeps_constraints scores
+npm run sync-score-configs -- --run         # once, if the keeps_constraints config is missing
+npm run score-run -- --session <id> --run   # score check: 12 generations, 12 keeps_constraints scores, all linked to the config
 npm run score-run -- --session <id> --run   # again: still 12, the scores were overwritten
 ```
 
@@ -130,9 +147,11 @@ npm run score-run -- --session <id> --run   # again: still 12, the scores were o
   A comment written before the action rule matched verb forms reads `found` without `as "..."`
   until that generation is scored again.
 - A re-run overwrites: the score ID is `<observation ID>-keeps_constraints` and its timestamp is the
-  generation's start time, so Langfuse updates the score in place instead of adding one.
-- After `--run` the script reads the scores back until every generation has exactly one, and exits
-  non-zero otherwise. Unknown arguments, a missing session ID and a session without generations stop it.
+  generation's start time, so Langfuse updates the score in place instead of adding one. A re-run is
+  also how scores written before the config existed get linked to it.
+- After `--run` the script reads the scores back until every generation has exactly one score with
+  that ID, linked to the config, and exits non-zero otherwise (the server can drop an invalid
+  rewrite without an error, so the count alone is not enough). Unknown arguments, a missing session ID and a session without generations stop it.
 - The rule is deliberately approximate. It checks the dataset item's constraints: the colour word
   appears as a whole word (case-insensitive); a regular form of the **first word** of the action
   appears as a whole word (stop, stopping or stopped for "stops"), and the comment names the form
@@ -147,19 +166,6 @@ npm run score-run -- --session <id> --run   # again: still 12, the scores were o
   different verb with the same meaning (pauses for stops) fails, irregular verbs (ran for runs)
   do not match, and the verb stem is crude: skis and sky share a stem, while agrees and agreed,
   or focus and focuses, do not.
-
-Score configs come from `score-configs/score-configs.yaml`:
-
-```bash
-npm run sync-score-configs          # dry run: one line per config, nothing written
-npm run sync-score-configs -- --run # creates the missing configs
-```
-
-- `would create` / `created`: no config of that name exists in Langfuse, archived or not.
-- `already present`: data type, minimum and maximum agree (the description is not compared).
-- `mismatch`: a config of that name has other settings. The command exits non-zero and creates
-  nothing, not even the missing configs; fix it by hand. Configs are never updated or deleted.
-- The configs show in the project settings, under score configs.
 
 Scoring by hand (`human_quality`, in the Langfuse UI):
 1. Create the config with `sync-score-configs` (above).
