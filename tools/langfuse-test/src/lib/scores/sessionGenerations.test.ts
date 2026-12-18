@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Obs } from "../langfuse/Obs.js";
+import { VIDEO_PROMPT_LIMIT } from "./lengthLimit.js";
 import { GenerationOutcome, sessionGenerations } from "./sessionGenerations.js";
 
 const startTime = "2026-12-18T01:15:01.575Z";
@@ -26,12 +27,9 @@ test("a single-script trace: draft-gemini is scored with the item its root span'
   assert.deepEqual([planned.generation.observationId, planned.generation.itemId, planned.generation.constraints], ["g1", "shot-scenes.sh012", { colour: "red", action: "stops" }]);
 });
 
-test("video and smoke traces are skipped with their reasons, never an error", async () => {
+test("a video trace scores its prompt with the word limit and skips the video; a smoke trace is skipped", async () => {
   const video = await plan([root("shot-gemini-video", { shot_id: "sh012" }), child("g1", "write-video-prompt"), child("g2", "render-video")]);
-  assert.deepEqual(video, [
-    { outcome: GenerationOutcome.Skip, observationId: "g1", name: "write-video-prompt", reason: "no rule for this generation name" },
-    { outcome: GenerationOutcome.Skip, observationId: "g2", name: "render-video", reason: "a video, scored by hand" },
-  ]);
+  assert.deepEqual(video.map((entry) => entry.outcome === GenerationOutcome.Score ? entry.generation.lengthLimit : entry.reason), [VIDEO_PROMPT_LIMIT, "a video, scored by hand"]);
   const smoke = await plan([root("shot-smoke", { shot_id: "sh012" }), child("g1", "mock-script")]);
   assert.deepEqual(smoke, [{ outcome: GenerationOutcome.Skip, observationId: "g1", name: "mock-script", reason: "fixed mock text from the smoke script" }]);
 });

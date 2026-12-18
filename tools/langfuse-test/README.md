@@ -34,7 +34,7 @@ npm run sync-prompts   # 2. push prompts/*.yaml to Langfuse, only when changed
 npm run sync-datasets                 # 2b. once: the scene dataset gemini-text scores against (writes)
 npm run sync-score-configs -- --run   # 2c. once: the keeps_constraints score config
 npm run gemini-text    # 3. staging prompt → Gemini text model, traced with prompt version, then scored
-npm run gemini-video   # 4. Gemini writes a video prompt → Gemini Omni 360p video (paid)
+npm run gemini-video   # 4. Gemini writes a video prompt (scored) → Gemini Omni 360p video (paid)
 npm run score-run -- --session <id>   # rule-check scores for a compare-models session (or --trace <id>); dry run without --run
 npm run sync-score-configs   # score configs from score-configs/score-configs.yaml; dry run without --run
 npm test               # unit tests of the harness (node:test, no network)
@@ -57,6 +57,7 @@ add or update its tests there. Some older test files still cover several modules
 
 1. `write-video-prompt`: the fixed prompt `video-prompt-writer` (staging) asks the text model
    for one English video prompt. That output is a dynamic prompt and is kept only as trace data.
+   It is scored `keeps_constraints` in the run, before the render (see "Scoring in the run").
 2. `render-video`: `GEMINI_VIDEO_MODEL` (default `gemini-omni-1.2-flash`) renders it at
    `GEMINI_VIDEO_RESOLUTION` (default `360p`) and `GEMINI_VIDEO_DURATION` (default `5s`; the
    API default is 10s). All three are read from the settings file only.
@@ -138,21 +139,24 @@ npm run score-run -- --session <id> --run   # writes the scores, then reads them
 npm run score-run -- --trace <id>           # the same for one trace, e.g. from gemini-text
 ```
 
-- Only `draft-gemini` generations are scored (compare-models and gemini-text). Every other
-  generation is skipped with one line and its reason, and a skip never fails the run: `mock-script`
-  (smoke) is fixed mock text, `render-video` is a video, scored by hand, and any other
-  name has no rule. When every generation is skipped (a smoke or video trace), score-run says
-  `nothing to score`, writes nothing and exits 0.
+- Scored: `draft-gemini` (compare-models and gemini-text; at most two sentences) and
+  `write-video-prompt` (gemini-video; 60 words or fewer, as the writer prompt asks, and the comment
+  gives the word count). Every other generation is skipped with one line and its reason, and a skip
+  never fails the run: `mock-script` (smoke) is fixed mock text, `render-video` is a video, scored
+  by hand, and any other name has no rule. When every generation is skipped (a smoke trace),
+  score-run says `nothing to score`, writes nothing and exits 0.
 - The scene of a generation is its experiment item when it has one (compare-models); otherwise the
   `shot_id` in its trace's root span input, as an item of `shot-scenes` (`shot-scenes-test` with
   `LF_DATASET_SUFFIX=-test`).
 
 ### Scoring in the run
 
-- gemini-text scores its `draft-gemini` generation, and compare-models each item's generation, right
-  after the model call and before the next step; one `score keeps_constraints | ...` line each.
-  smoke and gemini-video are not scored.
-- Before the first model call (gemini-text, and compare-models with `--mock` or `--run`) the script
+- gemini-text scores its `draft-gemini` generation, gemini-video its `write-video-prompt`, and
+  compare-models each item's generation, right after the model call and before the next step; one
+  `score keeps_constraints | ...` line each. smoke and the rendered video are not scored.
+- gemini-video renders the video also when the prompt scores `false`; a failed prompt call is
+  scored `false` and then stops the run, so nothing is rendered.
+- Before the first model call (gemini-text, gemini-video, and compare-models with `--mock` or `--run`) the script
   looks up the `keeps_constraints` config and the scene constraints from the dataset; when either
   is missing it stops before any model call. The plain dry run of compare-models writes nothing.
 - A failed model call has no output, so it is scored `false`, in both scripts and in score-run.
@@ -162,8 +166,11 @@ npm run score-run -- --trace <id>           # the same for one trace, e.g. from 
   one, or `--session <id> --run` for compare-models), then exits non-zero at the end.
 - The run writes the same score ID and timestamp as score-run, so a later `score-run ... --run`
   rewrites that score instead of adding one.
-- `LF_DATASET_SUFFIX=-test npm run gemini-text -- --mock` calls no model: fixed mock text, the
-  `-test` dataset, the tag `gemini-text-mock` and its own `gemini-text-mock-...` session.
+- `LF_DATASET_SUFFIX=-test npm run gemini-text -- --mock` and `... gemini-video -- --mock` call no
+  model: fixed mock text (and for gemini-video a small fixed 5-second 360p video, saved like a
+  render), the `-test` dataset (create it first with `LF_DATASET_SUFFIX=-test npm run sync-datasets`;
+  the plain command writes the real dataset), the tag `<script>-mock` and its own
+  `<script>-mock-...` session.
 
 Free check on a mock session:
 

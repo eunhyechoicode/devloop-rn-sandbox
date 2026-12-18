@@ -1,0 +1,18 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { StepResult } from "../observe/StepResult.js";
+import type { Video } from "./geminiVideo.js";
+
+/**
+ * A real, playable H.264 MP4 of the default render: 640x360, 5 seconds, 5 black frames at 1 fps, no
+ * audio, under 2 KB. Committed, so the mock needs no ffmpeg.
+ */
+const MOCK_VIDEO_FILE = join(dirname(fileURLToPath(import.meta.url)), "../../../fixtures/mock-video.mp4");
+const MOCK_VIDEO_MIME = "video/mp4";
+
+/** The mock of geminiVideo: the fixed file, no call, no cost. */
+export async function mockVideo(): Promise<StepResult<Video>> {
+  const video = { base64: readFileSync(MOCK_VIDEO_FILE).toString("base64"), mime: MOCK_VIDEO_MIME };
+  return { value: video, output: null, metadata: { mock: true } };
+}

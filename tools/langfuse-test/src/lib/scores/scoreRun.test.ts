@@ -3,6 +3,7 @@ import { test } from "node:test";
 import type { Obs } from "../langfuse/Obs.js";
 import { generationVerdict, NO_OUTPUT_COMMENT } from "./generationVerdict.js";
 import { Verdict } from "./keepsConstraints.js";
+import { SHOT_TEXT_LIMIT } from "./lengthLimit.js";
 import { scoreId } from "./scoreId.js";
 import { ScoreName } from "./ScoreName.js";
 import { GenerationOutcome, sessionGenerations, type SessionGeneration } from "./sessionGenerations.js";
@@ -13,7 +14,7 @@ const span = (id: string, itemId: string): Obs => ({ id, traceId: `t-${id}`, typ
 const gen = (id: string, parent: string, output?: string): Obs => ({
   id, traceId: `t-${parent}`, type: "GENERATION", name: "draft-gemini", parentObservationId: parent, startTime: "2026-12-18T01:15:01.575Z", output,
 });
-const generation: SessionGeneration = { traceId: "t1", observationId: "o1", startTime: "2026-12-18T01:15:01.575Z", itemId: "i1", constraints, output: "Red. Stops." };
+const generation: SessionGeneration = { traceId: "t1", observationId: "o1", startTime: "2026-12-18T01:15:01.575Z", itemId: "i1", constraints, lengthLimit: SHOT_TEXT_LIMIT, output: "Red. Stops." };
 
 test("score IDs depend only on the observation and the score name", () => {
   assert.equal(scoreId("o1", ScoreName.KeepsConstraints), "o1-keeps_constraints");
@@ -35,11 +36,11 @@ test("generations are paired with their item span's dataset item; constraints fe
 });
 
 test("verdict: the rule check's reasons are the comment; no output text fails", () => {
-  assert.deepEqual(generationVerdict({ output: "A red coat. She stops.", constraints }), {
+  assert.deepEqual(generationVerdict({ output: "A red coat. She stops.", constraints, lengthLimit: SHOT_TEXT_LIMIT }), {
     verdict: Verdict.Pass,
     comment: 'colour "red" found; action word "stops" found as "stops"; 2 sentence(s), within the limit of 2',
   });
-  for (const output of [undefined, "", "  "]) assert.deepEqual(generationVerdict({ output, constraints }), { verdict: Verdict.Fail, comment: NO_OUTPUT_COMMENT });
+  for (const output of [undefined, "", "  "]) assert.deepEqual(generationVerdict({ output, constraints, lengthLimit: SHOT_TEXT_LIMIT }), { verdict: Verdict.Fail, comment: NO_OUTPUT_COMMENT });
 });
 
 test("a score is a BOOLEAN on the generation with a fixed ID and timestamp; a rejection throws", async () => {

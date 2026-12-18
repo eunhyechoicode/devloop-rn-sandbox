@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { countSentences } from "./countSentences.js";
 import { hasWholeWord } from "./hasWholeWord.js";
-import { ConstraintRule, keepsConstraints, MAX_SENTENCES, Verdict } from "./keepsConstraints.js";
+import { ConstraintRule, keepsConstraints, Verdict } from "./keepsConstraints.js";
+import { SHOT_TEXT_LIMIT } from "./lengthLimit.js";
+
+const MAX_SENTENCES = SHOT_TEXT_LIMIT.max;
 import { ScoreName } from "./ScoreName.js";
 
 const constraints = { colour: "red", action: "stops in front of a puddle" };
