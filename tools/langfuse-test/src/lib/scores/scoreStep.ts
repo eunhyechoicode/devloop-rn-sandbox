@@ -1,4 +1,5 @@
 import type { LangfuseClient } from "@langfuse/client";
+import type { StepOutcome } from "../observe/generation.js";
 import type { GenerationRef } from "../observe/GenerationRef.js";
 import { generationRule } from "./generationRule.js";
 import { generationVerdict } from "./generationVerdict.js";
@@ -35,4 +36,13 @@ export async function scoreStep(api: Pick<LangfuseClient["api"], "scores">, fini
     console.error(`score step failed for ${observationId}: ${error instanceof Error ? error.message : String(error)}. Retry: ${retryCommand}`);
     return ScoreStepResult.Failed;
   }
+}
+
+/** The scene a generation should keep: its dataset item and that item's constraints. */
+export type SceneItem = { itemId: string; constraints: ItemConstraints };
+
+/** scoreStep on a runStep outcome: a failed model call has no output and scores false, as in score-run. */
+export function scoreOutcome(api: Pick<LangfuseClient["api"], "scores">, outcome: StepOutcome<string>, scene: SceneItem, configId: string, retryCommand: string) {
+  const output = outcome.ok ? outcome.value : undefined;
+  return scoreStep(api, { name: outcome.name, generation: outcome.generation, output, ...scene }, configId, retryCommand);
 }

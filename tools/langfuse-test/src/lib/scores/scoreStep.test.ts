@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import { scoreStep, ScoreStepResult } from "./scoreStep.js";
+import { NO_OUTPUT_COMMENT } from "./generationVerdict.js";
+import { scoreOutcome, scoreStep, ScoreStepResult } from "./scoreStep.js";
 
 const generation = { observationId: "o1", traceId: "t1", startTime: "2026-12-18T01:15:01.575Z", environment: "development" };
 const finished = (name: string, output: string) => ({ name, generation, output, itemId: "shot-scenes-test.sh012", constraints: { colour: "red", action: "stops" } });
@@ -38,3 +39,11 @@ test("a write that throws is a failed step: reported with the retry command, nev
 });
 
 const sent = (fake: { sent: unknown[] }) => fake.sent as Record<string, unknown>[];
+
+test("a failed model call is scored false with the no-output comment, as score-run scores it", async (context) => {
+  const fake = fakeScores(context);
+  const outcome = { name: "draft-gemini", generation, ms: 0, ok: false as const, error: new Error("No text in response") };
+  const scene = { itemId: "shot-scenes-test.sh012", constraints: { colour: "red", action: "stops" } };
+  assert.equal(await scoreOutcome(fake.api, outcome, scene, "c1", RETRY), ScoreStepResult.Scored);
+  assert.deepEqual(sent(fake).map(({ id, value, comment }) => ({ id, value, comment })), [{ id: "o1-keeps_constraints", value: 0, comment: NO_OUTPUT_COMMENT }]);
+});

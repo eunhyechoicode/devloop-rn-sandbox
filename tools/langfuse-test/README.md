@@ -31,6 +31,8 @@ settings file wins.
 cd tools/langfuse-test && npm ci
 npm run smoke          # 1. mock trace, no model cost
 npm run sync-prompts   # 2. push prompts/*.yaml to Langfuse, only when changed
+npm run sync-datasets                 # 2b. once: the scene dataset gemini-text scores against (writes)
+npm run sync-score-configs -- --run   # 2c. once: the keeps_constraints score config
 npm run gemini-text    # 3. staging prompt → Gemini text model, traced with prompt version, then scored
 npm run gemini-video   # 4. Gemini writes a video prompt → Gemini Omni 360p video (paid)
 npm run score-run -- --session <id>   # rule-check scores for a compare-models session (or --trace <id>); dry run without --run
@@ -153,6 +155,7 @@ npm run score-run -- --trace <id>           # the same for one trace, e.g. from 
 - Before the first model call (gemini-text, and compare-models with `--mock` or `--run`) the script
   looks up the `keeps_constraints` config and the scene constraints from the dataset; when either
   is missing it stops before any model call. The plain dry run of compare-models writes nothing.
+- A failed model call has no output, so it is scored `false`, in both scripts and in score-run.
 - A `false` score is a result, not a failure. When scoring or writing fails, the text is kept, the
   model is not called again, the run goes on, and the script prints the error and the retry
   command (`score-run -- --trace <id> --run`, prefixed with `LF_DATASET_SUFFIX` when the run had

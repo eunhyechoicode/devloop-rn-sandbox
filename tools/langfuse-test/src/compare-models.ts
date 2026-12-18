@@ -11,7 +11,8 @@ import { CompareFlag, CompareMode, parseCompareArgs } from "./lib/compare/parseC
 import { missingCallRows } from "./lib/compare/missingCallRows.js";
 import { runEachModel } from "./lib/compare/runEachModel.js";
 import { runStamp } from "./lib/compare/runStamp.js";
-import { callRow, summaryTable, type CallRow } from "./lib/compare/summaryTable.js";
+import { scoredItemTask, type ItemSink } from "./lib/compare/scoredItemTask.js";
+import { summaryTable, type CallRow } from "./lib/compare/summaryTable.js";
 import { verifyExport, type Pair } from "./lib/compare/verifyExport.js";
 import { FIRST_USER_ARGUMENT } from "./lib/args/firstUserArgument.js";
 import { readPriceTable, type ModelEntry } from "./lib/cost/readPriceTable.js";
@@ -26,12 +27,10 @@ import { stableJson } from "./lib/json/stableJson.js";
 import { fetchObservations } from "./lib/langfuse/fetchObservations.js";
 import { langfuse } from "./lib/langfuse/langfuse.js";
 import { mockText, type ModelCaller } from "./lib/gemini/mockText.js";
-import { runStep, type StepOutcome } from "./lib/observe/generation.js";
 import { findScoreConfigId } from "./lib/scoreConfigs/findScoreConfigId.js";
 import { ConfigDataType } from "./lib/scoreConfigs/ScoreConfigDefinition.js";
 import { itemConstraints } from "./lib/scores/itemConstraints.js";
 import { ScoreName } from "./lib/scores/ScoreName.js";
-import { scoreStep, ScoreStepResult } from "./lib/scores/scoreStep.js";
 import type { ItemConstraints } from "./lib/scores/sessionGenerations.js";
 import { runScript } from "./lib/observe/runScript.js";
 import { PromptLabel } from "./lib/prompts/PromptLabel.js";
@@ -81,8 +80,7 @@ type Scoring = { configId: string; constraints: Map<string, ItemConstraints> };
 type ScoredPlan = RunPlan & { scoring: Scoring };
 /** What the model runs collect for the summary, the export check and the exit code. */
 type RunRecords = { rows: CallRow[]; runNames: string[]; planned: Pair[]; scoreFailures: string[] };
-/** What one model's run collects about its own items. */
-type ItemSink = { rows: CallRow[]; failedCalls: string[]; attemptedScenes: string[]; scoreFailures: string[] };
+
 
 runScript(async () => {
   const table = readPriceTable();
@@ -180,7 +178,7 @@ async function runOneModel(plan: ScoredPlan, callModel: ModelCaller, model: stri
     runName,
     metadata: { run_id: runId, model, prompt_version: prompt.version, mode },
     maxConcurrency: 1, // sequential; the runner never retries a failed item
-    task: (item) => runOneItem(plan, callModel, model, item, sink),
+    task: (item) => runOneItem(plan, callModel, { model, runName }, item, sink),
   });
   // An item whose step rejected has no row yet: it gets a failed row with nothing made up. An item
   // that never reached runStep (skipped, or failed before it) gets none.
@@ -190,30 +188,18 @@ async function runOneModel(plan: ScoredPlan, callModel: ModelCaller, model: stri
 }
 
 /** One model call on one dataset item, traced in the run's session, then its score step. */
-function runOneItem(plan: ScoredPlan, callModel: ModelCaller, model: string, item: ExperimentItem, sink: ItemSink) {
-  const { prompt, runId, tags, mode } = plan;
-  return propagateAttributes({ sessionId: runId, tags, traceName: "compare-models" }, async () => {
+function runOneItem(plan: ScoredPlan, callModel: ModelCaller, run: { model: string; runName: string }, item: ExperimentItem, sink: ItemSink) {
+  const { prompt, runId, tags, mode, scoring } = plan;
+  const itemId = (item as { id: string }).id;
+  return propagateAttributes({ sessionId: runId, tags, traceName: "compare-models" }, () => {
     const input = compileFor(prompt, item);
-    const scene = sceneOf(item);
-    const attrs = { model, input, prompt, metadata: { label: LABEL, run_id: runId, mode } };
-    sink.attemptedScenes.push(scene);
-    const outcome = await runStep("draft-gemini", attrs, () => callModel(model, input));
-    await scoreItem(plan, item, outcome, sink);
-    sink.rows.push(callRow(model, scene, outcome));
-    if (outcome.ok) return outcome.value;
-    // The runner counts the item as failed only when the task throws; it logs only the message.
-    sink.failedCalls.push((item as { id: string }).id);
-    throw outcome.error;
+    const itemRun = {
+      ...run, itemId, scene: sceneOf(item), constraints: scoring.constraints.get(itemId), configId: scoring.configId,
+      attrs: { model: run.model, input, prompt, metadata: { label: LABEL, run_id: runId, mode } },
+      retry: `npm run score-run -- --session ${runId} --run`,
+    };
+    return scoredItemTask(langfuse.api, itemRun, () => callModel(run.model, input), sink);
   });
-}
-
-/** The in-run score step for one item's generation (a failed call scores false: no output). Never throws. */
-async function scoreItem(plan: ScoredPlan, item: ExperimentItem, outcome: StepOutcome<string>, sink: ItemSink): Promise<void> {
-  const { id: itemId, expectedOutput } = item as { id: string; expectedOutput?: unknown };
-  const constraints = plan.scoring.constraints.get(itemId) ?? itemConstraints(itemId, expectedOutput);
-  const finished = { name: outcome.name, generation: outcome.generation, output: outcome.ok ? outcome.value : undefined, itemId, constraints };
-  const result = await scoreStep(langfuse.api, finished, plan.scoring.configId, `npm run score-run -- --session ${plan.runId} --run`);
-  if (result === ScoreStepResult.Failed) sink.scoreFailures.push(itemId);
 }
 
 /** The scene shown in a row: the item's shot id. */

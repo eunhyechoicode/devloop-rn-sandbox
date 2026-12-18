@@ -18,7 +18,7 @@ import { findScoreConfigId } from "./lib/scoreConfigs/findScoreConfigId.js";
 import { ConfigDataType } from "./lib/scoreConfigs/ScoreConfigDefinition.js";
 import { fetchItemConstraints } from "./lib/scores/fetchItemConstraints.js";
 import { ScoreName } from "./lib/scores/ScoreName.js";
-import { scoreStep, ScoreStepResult } from "./lib/scores/scoreStep.js";
+import { scoreOutcome, ScoreStepResult } from "./lib/scores/scoreStep.js";
 import { SCENE, SHOT_ID } from "./sampleShot.js";
 
 const MOCK = { sessionId: `gemini-text-mock-${randomUUID()}`, tag: "gemini-text-mock" };
@@ -31,18 +31,18 @@ runScript(async () => {
   const itemId = serverItemId(sceneDatasetName(suffix), SHOT_ID);
   const config = await findScoreConfigId(langfuse.api, ScoreName.KeepsConstraints, ConfigDataType.Boolean);
   const constraints = await fetchItemConstraints(langfuse.api, itemId);
-  const callModel: ModelCaller = isMock ? mockText : async (model, prompt) => (await import("./lib/gemini/geminiText.js")).geminiText(model, prompt);
+  // Loaded before the trace, so the first call's recorded latency does not include loading the client.
+  const callModel: ModelCaller = isMock ? mockText : (await import("./lib/gemini/geminiText.js")).geminiText;
   const input = { scene: SCENE, shot_id: SHOT_ID, run_id: randomUUID() };
   const options = isMock ? { input, tags: ["gemini-text", MOCK.tag], sessionId: MOCK.sessionId } : { input, tags: ["gemini-text"] };
   await trace("shot-gemini-text", options, async () => {
     const prompt = await getPrompt("shot-direction", { scene: SCENE });
     const attrs = { model: TEXT_MODEL, input: prompt.text, prompt: prompt.template, metadata: { label: prompt.label } };
     const outcome = await runStep("draft-gemini", attrs, () => callModel(TEXT_MODEL, prompt.text));
-    const draft = stepValue(outcome);
     const retry = `${suffix === undefined ? "" : `${DATASET_SUFFIX_ENV}=${suffix} `}npm run score-run -- --trace ${outcome.generation.traceId} --run`;
-    const finished = { name: outcome.name, generation: outcome.generation, output: draft, itemId, constraints };
-    // A failed score step keeps the draft and ends the run with exit 1 once the trace is done.
-    if ((await scoreStep(langfuse.api, finished, config.id, retry)) === ScoreStepResult.Failed) process.exitCode = 1;
+    // Scored first, also a failed call (false, no output); a failed score step keeps the draft and ends with exit 1.
+    if ((await scoreOutcome(langfuse.api, outcome, { itemId, constraints }, config.id, retry)) === ScoreStepResult.Failed) process.exitCode = 1;
+    const draft = stepValue(outcome); // a failed model call throws its own error here, after its score
     console.log(`prompt v${prompt.template.version} → ${draft}`);
   });
 });
