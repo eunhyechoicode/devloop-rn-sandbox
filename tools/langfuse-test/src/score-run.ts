@@ -1,5 +1,6 @@
-// Put the rule-check score keeps_constraints on the draft-gemini generations of one compare-models
-// session (--session) or one trace (--trace); other generations are skipped with a reason. No model
+// Put the rule-check score keeps_constraints on the scored text generations (draft-gemini and
+// write-video-prompt) of one compare-models session (--session) or one trace (--trace); other
+// generations are skipped with a reason. No model
 // calls. Default is a dry run that prints the verdicts; only --run writes. Writing again updates the
 // same scores in place. Each score is linked to the keeps_constraints score config;
 // the script ends by reading the scores back: one per generation, with its ID and the config link.

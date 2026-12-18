@@ -1,15 +1,15 @@
 // 4. Gemini writes a video prompt (dynamic prompt), scored in the run (keeps_constraints, 60 words) →
-//    Gemini Omni renders a short video → the file is saved under outputs/<run_id>/ and the whole run
-//    is one trace. Paid. --mock calls no model: fixed prompt text and a fixed small video file.
+//    Gemini Omni renders a short video → the file is saved under outputs/<run_id>/ and checked with
+//    ffprobe → it waits for a hand score. The whole run is one trace. Paid. --mock calls no model: fixed prompt text and a fixed small video file.
 import { randomUUID } from "node:crypto";
 import { FIRST_USER_ARGUMENT } from "./lib/args/firstUserArgument.js";
 import { MockFlag, parseMockArgs, RunMode, runTraceOptions } from "./lib/args/parseMockArgs.js";
 import { TEXT_MODEL, VIDEO_MODEL } from "./lib/gemini/geminiModels.js";
 import type { Video } from "./lib/gemini/geminiVideo.js";
 import { mockText, type ModelCaller } from "./lib/gemini/mockText.js";
-import { mockVideo } from "./lib/gemini/mockVideo.js";
+import { MOCK_VIDEO_REQUEST, mockVideo } from "./lib/gemini/mockVideo.js";
 import { langfuse } from "./lib/langfuse/langfuse.js";
-import { generation, runStep, stepValue } from "./lib/observe/generation.js";
+import { runStep, stepValue } from "./lib/observe/generation.js";
 import { runScript } from "./lib/observe/runScript.js";
 import type { StepResult } from "./lib/observe/StepResult.js";
 import { trace } from "./lib/observe/trace.js";
@@ -18,7 +18,10 @@ import { saveMetadata } from "./lib/output/saveMetadata.js";
 import { saveVideo } from "./lib/output/saveVideo.js";
 import { getPrompt } from "./lib/prompts/getPrompt.js";
 import { sceneScoring, scoreTraceOutcome, type SceneScoring } from "./lib/scores/sceneScoring.js";
+import { ScoreName } from "./lib/scores/ScoreName.js";
 import { ScoreStepResult } from "./lib/scores/scoreStep.js";
+import { checkVideoFile, fileCheckLine, recordFileCheck, type RequestedVideo } from "./lib/video/checkVideoFile.js";
+import { requireFfprobe } from "./lib/video/ffprobe.js";
 import { SCENE, SHOT_ID } from "./sampleShot.js";
 
 const SCRIPT = "gemini-video";
@@ -31,12 +34,19 @@ const input = { scene: SCENE, shot_id: SHOT_ID, run_id: runId };
 /** The two model calls of a run: the paid Gemini ones, or the mocks. */
 type Models = { text: ModelCaller; video: (prompt: string) => Promise<StepResult<Video>> };
 
+/** What one run works with: its models, what it scores against and what the render is asked for. */
+type VideoRun = { models: Models; scoring: SceneScoring; requested: RequestedVideo };
+
 runScript(async () => {
   const mode = parseMockArgs(SCRIPT, process.argv.slice(FIRST_USER_ARGUMENT));
+  await requireFfprobe(); // each saved video is checked with it: missing stops the run before any model call
   // Before any model call: the score config and the scene's constraints, from the dataset score-run reads.
   const scoring = await sceneScoring(langfuse.api, SHOT_ID, mode === RunMode.Mock ? MockFlag.Mock : undefined);
-  const models = mode === RunMode.Mock ? { text: mockText, video: mockVideo } : await paidModels();
-  await trace("shot-gemini-video", runTraceOptions(SCRIPT, mode, input), (traceId) => videoRun(models, scoring, traceId));
+  const isMock = mode === RunMode.Mock;
+  if (isMock) console.log(`mock: the fixed video is ${MOCK_VIDEO_REQUEST.resolution}, ${MOCK_VIDEO_REQUEST.duration}; GEMINI_VIDEO_RESOLUTION and GEMINI_VIDEO_DURATION are not used`);
+  const models = isMock ? { text: mockText, video: mockVideo } : await paidModels();
+  const run: VideoRun = { models, scoring, requested: isMock ? MOCK_VIDEO_REQUEST : { resolution: RESOLUTION, duration: DURATION } };
+  await trace("shot-gemini-video", runTraceOptions(SCRIPT, mode, input), (traceId) => videoRun(run, traceId));
 });
 
 /** Loaded before the trace, so the first call's recorded latency does not include loading the client. */
@@ -46,17 +56,11 @@ async function paidModels(): Promise<Models> {
   return { text: geminiText, video: (prompt) => geminiVideo(VIDEO_MODEL, prompt, { resolution: RESOLUTION, duration: DURATION }) };
 }
 
-async function videoRun(models: Models, scoring: SceneScoring, traceId: string) {
-  // Fixed prompt → text model → dynamic video prompt (kept only as trace data).
-  const writer = await getPrompt("video-prompt-writer", { scene: SCENE });
-  const attrs = { model: TEXT_MODEL, input: writer.text, prompt: writer.template, metadata: { label: writer.label } };
-  const outcome = await runStep("write-video-prompt", attrs, () => models.text(TEXT_MODEL, writer.text));
-  // Scored first, also a failed call (false, no output). A false score still renders; a failed score
-  // step keeps the prompt and ends with exit 1 after the render and the save.
-  if ((await scoreTraceOutcome(langfuse.api, outcome, scoring)) === ScoreStepResult.Failed) process.exitCode = 1;
-  const videoPrompt = stepValue(outcome); // a failed model call throws its own error here: nothing is rendered
-  console.log("video prompt:", videoPrompt);
-  const file = await renderVideo(models, videoPrompt);
+/** Prompt, prompt score, render, save, file check, waiting line; the exit code from all that failed, at the end. */
+async function videoRun(run: VideoRun, traceId: string) {
+  const { writer, videoPrompt, scoreFailed } = await writeVideoPrompt(run);
+  const rendered = await renderVideo(run.models, videoPrompt);
+  const file = stepValue(rendered); // a failed render throws its own error: no file, nothing to check
   console.log(`saved ${file.path} (${file.bytes} bytes, sha256 ${file.sha256.slice(0, SHA256_PREVIEW_CHARS)}…)`);
   saveMetadata(runId, {
     trace_id: traceId,
@@ -65,16 +69,33 @@ async function videoRun(models: Models, scoring: SceneScoring, traceId: string) 
     writer_prompt: { name: writer.template.name, version: writer.template.version, label: writer.label },
     text_model: TEXT_MODEL,
     video_model: VIDEO_MODEL,
-    resolution: RESOLUTION,
-    duration: DURATION,
+    resolution: run.requested.resolution,
+    duration: run.requested.duration,
     file,
   });
+  const check = await checkVideoFile(file.path, run.requested);
+  recordFileCheck(check);
+  console.log(fileCheckLine(check));
+  console.log(`waiting for a hand score: ${ScoreName.HumanQuality} on render-video ${rendered.generation.observationId} in trace ${traceId}`);
+  if (scoreFailed || !check.passed) process.exitCode = 1;
   return { path: file.path, bytes: file.bytes, sha256: file.sha256 };
+}
+
+/** Fixed prompt → text model → dynamic video prompt, scored right away (kept in the trace and the metadata file). */
+async function writeVideoPrompt({ models, scoring }: VideoRun) {
+  const writer = await getPrompt("video-prompt-writer", { scene: SCENE });
+  const attrs = { model: TEXT_MODEL, input: writer.text, prompt: writer.template, metadata: { label: writer.label } };
+  const outcome = await runStep("write-video-prompt", attrs, () => models.text(TEXT_MODEL, writer.text));
+  // Scored first, also a failed call (false, no output). A false score still renders.
+  const scoreFailed = (await scoreTraceOutcome(langfuse.api, outcome, scoring)) === ScoreStepResult.Failed;
+  const videoPrompt = stepValue(outcome); // a failed model call throws its own error here: nothing is rendered
+  console.log("video prompt:", videoPrompt);
+  return { writer, videoPrompt, scoreFailed };
 }
 
 // Dynamic prompt → video model → local file, plus a copy in Langfuse media.
 function renderVideo(models: Models, videoPrompt: string) {
-  return generation(
+  return runStep(
     "render-video",
     { model: VIDEO_MODEL, input: videoPrompt, metadata: { prompt_source: "dynamic:write-video-prompt" } },
     async () => {

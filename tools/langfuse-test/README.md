@@ -56,7 +56,8 @@ add or update its tests there. Some older test files still cover several modules
 `gemini-video` runs two generations in one trace (`shot-gemini-video`):
 
 1. `write-video-prompt`: the fixed prompt `video-prompt-writer` (staging) asks the text model
-   for one English video prompt. That output is a dynamic prompt and is kept only as trace data.
+   for one English video prompt. That output is a dynamic prompt, kept in the trace and in the
+   local `metadata.json`.
    It is scored `keeps_constraints` in the run, before the render (see "Scoring in the run").
 2. `render-video`: `GEMINI_VIDEO_MODEL` (default `gemini-omni-1.2-flash`) renders it at
    `GEMINI_VIDEO_RESOLUTION` (default `360p`) and `GEMINI_VIDEO_DURATION` (default `5s`; the
@@ -67,6 +68,17 @@ prompt version, models, trace id). `outputs/` is git-ignored. Videos up to `LF_M
 (a whole number of bytes, default 10 MiB = `10485760`; any other value such as `10MiB` stops the
 script before any paid call) are also uploaded to Langfuse media so they play in the trace view; the media
 links point at MinIO on `localhost:9090`, so tunnel that port too when viewing from a laptop.
+
+gemini-video needs `ffprobe` (it ships with ffmpeg, e.g. `brew install ffmpeg`): without it the
+script stops before any model call. After the save, ffprobe measures the file: a video stream, its
+width and height, and its duration. `360p` means the shorter side is 360 pixels (640x360
+landscape, 360x640 portrait), and the duration may differ by 0.5 s. One `file check:` line shows
+measured and requested values, and the span `check-video-file` holds the same in the trace. A
+failed check (a mismatch, no video stream, ffprobe failing or timing out, a requested value it
+cannot read) keeps the video and `metadata.json`, renders nothing again, and makes the run exit
+non-zero at the end. In mock mode the requested values are the fixed video's (360p, 5s), not
+the settings. The run ends with one line: the `render-video` generation waits for a hand score
+`human_quality` (its observation ID and the trace ID).
 
 ## Comparing text models
 
@@ -196,7 +208,8 @@ npm run score-run -- --session <id> --run   # again: still 12, the scores were o
 - The rule is deliberately approximate. It checks the dataset item's constraints: the colour word
   appears as a whole word (case-insensitive); a regular form of the **first word** of the action
   appears as a whole word (stop, stopping or stopped for "stops"), and the comment names the form
-  found; the text has at most two sentences. `camera_moves` is not checked. A generation
+  found; the length is at most two sentences for `draft-gemini` and 60 words for
+  `write-video-prompt`. `camera_moves` is not checked. A generation
   without output text fails. A mock run scores `false` on every generation: the mock text has
   neither the colour nor the action word.
 - The colour stays an exact whole word: "yellowish" and "golden" do not count as "yellow". In

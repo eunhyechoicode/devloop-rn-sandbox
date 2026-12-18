@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { StepResult } from "../observe/StepResult.js";
+import type { RequestedVideo } from "../video/checkVideoFile.js";
 import type { Video } from "./geminiVideo.js";
 
 /**
@@ -10,6 +11,8 @@ import type { Video } from "./geminiVideo.js";
  */
 const MOCK_VIDEO_FILE = join(dirname(fileURLToPath(import.meta.url)), "../../../fixtures/mock-video.mp4");
 const MOCK_VIDEO_MIME = "video/mp4";
+/** The fixed video's own resolution and duration: what a mock run checks it against, whatever the settings say. */
+export const MOCK_VIDEO_REQUEST: RequestedVideo = { resolution: "360p", duration: "5s" };
 
 /** The mock of geminiVideo: the fixed file, no call, no cost. */
 export async function mockVideo(): Promise<StepResult<Video>> {
