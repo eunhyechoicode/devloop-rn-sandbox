@@ -1,7 +1,7 @@
 # Langfuse + Gemini tracing tests
 
 Smallest possible checks that traces from TypeScript reach the local Langfuse
-(`infra/langfuse`), following the "Langfuse-Multimodal" guide step by step.
+(`infra/langfuse`), one step at a time: a mock trace first, then prompts, text, video and model comparisons.
 
 ## Settings
 
@@ -29,8 +29,8 @@ settings file wins.
 
 ```bash
 cd tools/langfuse-test && npm ci
-npm run smoke          # 1. mock trace, no model cost (guide section 3)
-npm run sync-prompts   # 2. push prompts/*.yaml to Langfuse, only when changed (section 5)
+npm run smoke          # 1. mock trace, no model cost
+npm run sync-prompts   # 2. push prompts/*.yaml to Langfuse, only when changed
 npm run gemini-text    # 3. staging prompt → Gemini text model, traced with prompt version
 npm run gemini-video   # 4. Gemini writes a video prompt → Gemini Omni 360p video (paid)
 npm run score-run -- --session <id>   # rule-check scores for a compare-models session; dry run without --run
@@ -38,6 +38,9 @@ npm test               # unit tests of the harness (node:test, no network)
 npm run lint           # oxlint: no one-letter names, no unnamed numbers, functions of at most 25 lines;
                        # *.test.ts may use plain numbers and longer functions (one-letter names still fail)
 ```
+
+Tests: one test file per module, next to it (`foo.ts` → `foo.test.ts`); when a module changes,
+add or update its tests there. Some older test files still cover several modules of one folder.
 
 - `prompts/` is the source of truth for fixed prompts. Edit the YAML and re-run
   `sync-prompts`; do not edit these prompts in the Langfuse UI.
@@ -137,7 +140,8 @@ npm run score-run -- --session <id> --run   # again: still 12, the scores were o
 Scoring by hand (`human_quality`, in the Langfuse UI; no setup script):
 1. In the project settings, find the score configs and create a numeric config named
    `human_quality` with minimum 1 and maximum 5.
-2. Open a generation (or its trace) and use its annotate action to give `human_quality` a value.
+2. Open the trace, select the generation inside it, and use the annotate action on that
+   generation to give `human_quality` a value.
    Score the generation, not the trace: the rule-check scores are on generations too.
 
 Where to look for the scores (places to check; not all are confirmed to show generation scores):

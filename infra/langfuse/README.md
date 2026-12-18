@@ -1,7 +1,7 @@
 # Local Langfuse (Docker Compose)
 
-Self-hosted Langfuse for local tracing tests, set up as in section 2 of the
-"Langfuse-Multimodal" Confluence doc.
+Self-hosted Langfuse for local tracing tests: the upstream Docker Compose setup, with the two
+local changes listed below.
 
 ## What the scripts do
 
@@ -43,7 +43,7 @@ release (`LANGFUSE_IMAGE_TAG` in `.env`); asking for a different one with `--ver
 with an error instead of being ignored. `up.sh` does not upgrade: follow the Langfuse upgrade
 notes, or delete the data (`down.sh --volumes`) and the clone and install again.
 
-Changes compared with the doc:
+Changes compared with the upstream Docker Compose setup:
 
 - Every published port is bound to `127.0.0.1` (web `3000`, MinIO `9090`, AI Gateway `3031`;
   the others are already local in the upstream file). `up.sh` fails if any port is not.

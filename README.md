@@ -2,6 +2,20 @@
 
 Expo app used as the target repository for [cao-devloop-kit](https://github.com/jedikim/cao-devloop-kit).
 
+## What is here
+
+- the repository root: a small Expo (React Native) app;
+- `tools/langfuse-test/`: TypeScript scripts that send traces, prompts, datasets and scores to a local Langfuse (see its README);
+- `infra/langfuse/`: scripts that install and start that local Langfuse with Docker Compose;
+- `doc-tasks/`: one folder of task records per finished Story.
+
+## Checks
+
+```bash
+npm ci && npm test && npm run typecheck && npm run build                  # root app
+cd tools/langfuse-test && npm ci && npm run lint && npm run typecheck && npm test   # the tool
+```
+
 ## Claude Code plugins
 
 `.claude/settings.json` enables two Claude Code plugins for this project. Each comes from a
