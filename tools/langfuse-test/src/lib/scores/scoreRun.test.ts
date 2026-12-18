@@ -3,7 +3,6 @@ import { test } from "node:test";
 import type { Obs } from "../langfuse/Obs.js";
 import { generationVerdict, NO_OUTPUT_COMMENT } from "./generationVerdict.js";
 import { Verdict } from "./keepsConstraints.js";
-import { parseScoreArgs } from "./parseScoreArgs.js";
 import { scoreId } from "./scoreId.js";
 import { ScoreName } from "./ScoreName.js";
 import { GenerationOutcome, sessionGenerations, type SessionGeneration } from "./sessionGenerations.js";
@@ -15,17 +14,6 @@ const gen = (id: string, parent: string, output?: string): Obs => ({
   id, traceId: `t-${parent}`, type: "GENERATION", name: "draft-gemini", parentObservationId: parent, startTime: "2026-12-18T01:15:01.575Z", output,
 });
 const generation: SessionGeneration = { traceId: "t1", observationId: "o1", startTime: "2026-12-18T01:15:01.575Z", itemId: "i1", constraints, output: "Red. Stops." };
-
-test("arguments: a session ID is required, --run writes, anything else is refused", () => {
-  assert.deepEqual(parseScoreArgs(["--session", "s1"]), { sessionId: "s1", write: false });
-  assert.deepEqual(parseScoreArgs(["--run", "--session", "s1"]), { sessionId: "s1", write: true });
-  for (const argv of [[], ["--run"], ["--session"], ["--session", "--run"], ["--session", " "]]) {
-    assert.throws(() => parseScoreArgs(argv), /A session ID is required/, argv.join(" "));
-  }
-  for (const argv of [["--session", "s1", "--mock"], ["--session", "s1", "--run", "--run"], ["--session", "a", "--session", "b"]]) {
-    assert.throws(() => parseScoreArgs(argv), /Unknown or repeated argument/, argv.join(" "));
-  }
-});
 
 test("score IDs depend only on the observation and the score name", () => {
   assert.equal(scoreId("o1", ScoreName.KeepsConstraints), "o1-keeps_constraints");

@@ -33,7 +33,7 @@ npm run smoke          # 1. mock trace, no model cost
 npm run sync-prompts   # 2. push prompts/*.yaml to Langfuse, only when changed
 npm run gemini-text    # 3. staging prompt → Gemini text model, traced with prompt version
 npm run gemini-video   # 4. Gemini writes a video prompt → Gemini Omni 360p video (paid)
-npm run score-run -- --session <id>   # rule-check scores for a compare-models session; dry run without --run
+npm run score-run -- --session <id>   # rule-check scores for a compare-models session (or --trace <id>); dry run without --run
 npm run sync-score-configs   # score configs from score-configs/score-configs.yaml; dry run without --run
 npm test               # unit tests of the harness (node:test, no network)
 npm run lint           # oxlint: no one-letter names, no unnamed numbers, functions of at most 25 lines;
@@ -106,10 +106,11 @@ In Langfuse:
 - **Traces:** filter by the tag `compare-models`. The experiment traces are in the environment
   `sdk-experiment`.
 
-## Scoring a comparison run
+## Scoring generated text
 
-`score-run` puts one `keeps_constraints` score on every generation of one compare-models session.
-It makes no model call and needs only the session ID that compare-models prints (`session <id> | ...`).
+`score-run` puts one `keeps_constraints` score on the generated shot text of one compare-models
+session (`--session <id>`, printed by compare-models as `session <id> | ...`) or of one trace
+(`--trace <id>`, printed by each script as `trace_id <id>`). It makes no model call.
 
 First create the score configs, from `score-configs/score-configs.yaml`:
 
@@ -130,7 +131,17 @@ looks the config up and stops with a hint to run `sync-score-configs -- --run` w
 ```bash
 npm run score-run -- --session <id>         # dry run: session, generation count, each verdict; writes nothing
 npm run score-run -- --session <id> --run   # writes the scores, then reads them back
+npm run score-run -- --trace <id>           # the same for one trace, e.g. from gemini-text
 ```
+
+- Only `draft-gemini` generations are scored (compare-models and gemini-text). Every other
+  generation is skipped with one line and its reason, and a skip never fails the run: `mock-script`
+  (smoke) is fixed mock text, `render-video` is a video and is not scored by a rule, and any other
+  name has no rule. When every generation is skipped (a smoke or video trace), score-run says
+  `nothing to score`, writes nothing and exits 0.
+- A trace's scene comes from the `shot_id` in its root span's input, as an item of `shot-scenes`
+  (`shot-scenes-test` with `LF_DATASET_SUFFIX=-test`); a compare-models session uses each
+  generation's experiment item.
 
 Free check on a mock session:
 
@@ -149,7 +160,7 @@ npm run score-run -- --session <id> --run   # again: still 12, the scores were o
 - A re-run overwrites: the score ID is `<observation ID>-keeps_constraints` and its timestamp is the
   generation's start time, so Langfuse updates the score in place instead of adding one. A re-run is
   also how scores written before the config existed get linked to it.
-- After `--run` the script reads the scores back until every generation has exactly one score with
+- After `--run` the script reads the scores back until every scored generation has exactly one score with
   that ID, linked to the config, and exits non-zero otherwise (the server can drop an invalid
   rewrite without an error, so the count alone is not enough). Unknown arguments, a missing session ID and a session without generations stop it.
 - The rule is deliberately approximate. It checks the dataset item's constraints: the colour word
