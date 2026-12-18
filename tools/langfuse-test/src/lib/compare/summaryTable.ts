@@ -4,7 +4,8 @@ import { MILLISECONDS_PER_SECOND } from "../time/millisecondsPerSecond.js";
 export type CallRow = {
   model: string;
   scene: string;
-  ms: number;
+  /** Unset when the step ended without an outcome, so its time is unknown. */
+  ms?: number;
   usage?: Record<string, number>;
   cost?: Record<string, number>;
   text?: string;
@@ -37,7 +38,7 @@ export function summaryTable(rows: CallRow[]): string[] {
   const lines = ["model | scene | sec | in | out | cost | output"];
   for (const row of rows) {
     const out = row.error ? `ERROR ${row.error}` : (row.text ?? "").replace(/\s+/g, " ").slice(0, OUTPUT_PREVIEW_CHARS);
-    lines.push([row.model, row.scene, (row.ms / MILLISECONDS_PER_SECOND).toFixed(1), row.usage?.input ?? "n/a", row.usage?.output ?? "n/a", costText(row.cost), out].join(" | "));
+    lines.push([row.model, row.scene, row.ms === undefined ? "n/a" : (row.ms / MILLISECONDS_PER_SECOND).toFixed(1), row.usage?.input ?? "n/a", row.usage?.output ?? "n/a", costText(row.cost), out].join(" | "));
   }
   for (const model of [...new Set(rows.map((row) => row.model))]) {
     const mine = rows.filter((row) => row.model === model);

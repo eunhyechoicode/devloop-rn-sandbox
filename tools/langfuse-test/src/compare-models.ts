@@ -8,6 +8,7 @@ import type { TextPromptClient } from "@langfuse/client";
 import { propagateAttributes, startObservation } from "@langfuse/tracing";
 import { CHARACTERS_PER_TOKEN, estimateCost } from "./lib/compare/estimateCost.js";
 import { CompareFlag, CompareMode, parseCompareArgs } from "./lib/compare/parseCompareArgs.js";
+import { missingCallRows } from "./lib/compare/missingCallRows.js";
 import { runEachModel } from "./lib/compare/runEachModel.js";
 import { runStamp } from "./lib/compare/runStamp.js";
 import { callRow, summaryTable, type CallRow } from "./lib/compare/summaryTable.js";
@@ -180,6 +181,8 @@ async function runOneModel(plan: RunPlan, callModel: ModelCaller, model: string,
     maxConcurrency: 1, // sequential; the runner never retries a failed item
     task: (item) => runOneItem(plan, callModel, model, item, sink),
   });
+  // An item whose step rejected has no row yet: it gets a failed row with nothing made up.
+  for (const row of missingCallRows(model, dataset.items.map(sceneOf), records.rows)) records.rows.push(row);
   const returned = result.itemResults.map((itemResult) => (itemResult.item as { id: string }).id);
   return { planned: dataset.items.map((item) => item.id), returned, failedCalls: sink.failedCalls };
 }
@@ -189,7 +192,7 @@ function runOneItem(plan: RunPlan, callModel: ModelCaller, model: string, item: 
   const { prompt, runId, tags, mode } = plan;
   return propagateAttributes({ sessionId: runId, tags, traceName: "compare-models" }, async () => {
     const input = compileFor(prompt, item);
-    const scene = String((item.metadata as { shot_id?: string })?.shot_id);
+    const scene = sceneOf(item);
     const attrs = { model, input, prompt, metadata: { label: LABEL, run_id: runId, mode } };
     const outcome = await runStep("draft-gemini", attrs, () => callModel(model, input));
     sink.rows.push(callRow(model, scene, outcome));
@@ -198,6 +201,11 @@ function runOneItem(plan: RunPlan, callModel: ModelCaller, model: string, item: 
     sink.failedCalls.push((item as { id: string }).id);
     throw outcome.error;
   });
+}
+
+/** The scene shown in a row: the item's shot id. */
+function sceneOf(item: { metadata?: unknown }): string {
+  return String((item.metadata as { shot_id?: string })?.shot_id);
 }
 
 function printSummary(plan: RunPlan, records: RunRecords): void {

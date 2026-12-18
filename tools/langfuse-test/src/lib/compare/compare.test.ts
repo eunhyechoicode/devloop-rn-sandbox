@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { estimateCost } from "./estimateCost.js";
+import { missingCallRows, NO_OUTCOME_ERROR } from "./missingCallRows.js";
 import { parseCompareArgs } from "./parseCompareArgs.js";
 import { runEachModel } from "./runEachModel.js";
 import { runStamp } from "./runStamp.js";
-import { callRow, costText, summaryTable } from "./summaryTable.js";
+import { callRow, costText, summaryTable, type CallRow } from "./summaryTable.js";
 import { verifyExport } from "./verifyExport.js";
 import type { StepOutcome } from "../observe/generation.js";
 
@@ -122,4 +123,33 @@ test("call rows: built from the step outcome, with the error cut to 80 character
   const thrownString: StepOutcome<string> = { name: "draft", ms: 0, ok: false, error: "boom" };
   assert.deepEqual(callRow("u", "s1", thrownString), { model: "u", scene: "s1", ms: 0, usage: undefined, cost: undefined, error: "Error" });
   assert.equal(summaryTable([callRow("p", "s2", failed)])[1], `p | s2 | 0.5 | 120 | 30 | $0.000200 | ERROR ${"x".repeat(80)}`);
+});
+
+const reportedRow = (model: string, scene: string): CallRow => ({
+  model,
+  scene,
+  ms: 100,
+  usage: { input: 10, output: 5 },
+  cost: { input: 1, output: 2, total: 3 },
+  text: "a shot",
+});
+
+test("missing call rows: only a scene with no row gets a failed row, and models do not hide each other", () => {
+  // A normal run: every scene has a row, so nothing is added.
+  assert.deepEqual(missingCallRows("p", ["s1", "s2"], [reportedRow("p", "s1"), reportedRow("p", "s2")]), []);
+  // p has no row for s2 and q has none for s1; the other model's row for the same scene hides neither.
+  const rows = [reportedRow("p", "s1"), reportedRow("q", "s2")];
+  assert.deepEqual(missingCallRows("p", ["s1", "s2"], rows), [{ model: "p", scene: "s2", error: NO_OUTCOME_ERROR }]);
+  assert.deepEqual(missingCallRows("q", ["s1", "s2"], rows), [{ model: "q", scene: "s1", error: NO_OUTCOME_ERROR }]);
+  assert.deepEqual(missingCallRows("p", [], rows), []);
+});
+
+test("summary: a row without an outcome shows n/a for time, tokens and cost, and counts as a failed call", () => {
+  const rows = [reportedRow("p", "s1")];
+  assert.deepEqual(summaryTable([...rows, ...missingCallRows("p", ["s1", "s2"], rows)]), [
+    "model | scene | sec | in | out | cost | output",
+    "p | s1 | 0.1 | 10 | 5 | $3.000000 | a shot",
+    "p | s2 | n/a | n/a | n/a | n/a | ERROR no outcome: the step failed before it could report",
+    "TOTAL p | 2 calls, 1 failed | in 10 | out 5 | $3.000000 (partial)",
+  ]);
 });
