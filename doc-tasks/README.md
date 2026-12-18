@@ -8,6 +8,7 @@ report, and what the reviews found.
 |---|---|---|---|
 | [DEV-1](DEV-1-add-local-langfuse-and-a-gemini-tracing-harness/README.md) | Add local Langfuse and a Gemini tracing test harness (PR #1 review) | 2 | [#1](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/1) |
 | [DEV-4](DEV-4-claude-plugins/README.md) | Enable pstack and egm plugins in the project's .claude/settings.json | 2 | [#3](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/3) |
+| [DEV-9](DEV-9-score-comparison-runs/README.md) | Score the model comparison runs in Langfuse and compare how scores show in each view | 4 | [#12](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/12) |
 | [DEV-15](DEV-15-pin-behavior-ci/README.md) | R1: Pin current behavior with tests and run the langfuse-test checks in CI | 2 | [#5](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/5) |
 | [DEV-16](DEV-16-delete-duplicates/README.md) | R2: Delete unused code and merge duplicates in langfuse-test | 3 | [#6](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/6) |
 | [DEV-17](DEV-17-descriptive-names/README.md) | R3: Add oxlint and replace single-letter names with descriptive names | 3 | [#7](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/7) |
@@ -15,4 +16,4 @@ report, and what the reviews found.
 | [DEV-19](DEV-19-short-functions/README.md) | R5: Split long functions into short helpers | 4 | [#10](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/10) |
 | [DEV-32](DEV-32-run-step-outcome/README.md) | R4.5: runStep returns what happened, so callers stop recomputing it; remove middleware | 2 | [#9](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/9) |
 | [DEV-37](DEV-37-refactor-follow-ups/README.md) | R6: Close the small follow-ups left after the langfuse-test refactor | 2 | [#11](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/11) |
-| [DEV-9](DEV-9-score-comparison-runs/README.md) | Score the model comparison runs in Langfuse and compare how scores show in each view | 4 | [#12](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/12) |
+| [DEV-42](DEV-42-tidy-repo/README.md) | Tidy the repo before further work: public text, root app leftovers, score-run follow-ups, shellcheck | 4 | [#13](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/13) |
