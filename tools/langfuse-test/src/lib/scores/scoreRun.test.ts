@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Obs } from "../compare/verifyExport.js";
+import type { Obs } from "../langfuse/Obs.js";
 import { generationVerdict, NO_OUTPUT_COMMENT } from "./generationVerdict.js";
 import { Verdict } from "./keepsConstraints.js";
 import { parseScoreArgs } from "./parseScoreArgs.js";

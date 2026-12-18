@@ -1,4 +1,4 @@
-import { GENERATION_TYPE, ITEM_SPAN_NAME, type Obs } from "../compare/verifyExport.js";
+import { GENERATION_TYPE, ITEM_SPAN_NAME, type Obs } from "../langfuse/Obs.js";
 import type { SceneConstraints } from "../datasets/readDatasetFiles.js";
 
 export type ItemConstraints = Pick<SceneConstraints, "colour" | "action">;
@@ -25,10 +25,11 @@ export async function sessionGenerations(sessionId: string, fetchObs: () => Prom
   if (!generations.length) throw new Error(`Session ${sessionId} has no generations`);
   const constraintsByItem = new Map<string, Promise<ItemConstraints>>();
   return Promise.all(generations.map(async (generation): Promise<SessionGeneration> => {
-    const span = observations.find((observation) => observation.id === generation.parentObservationId && observation.name === ITEM_SPAN_NAME);
+    const span = observations.find((observation) => observation.id === generation.parentObservationId && observation.traceId === generation.traceId && observation.name === ITEM_SPAN_NAME);
     const itemId = span?.metadata?.dataset_item_id;
     if (typeof itemId !== "string" || !generation.startTime) throw new Error(`Generation ${generation.id} has no experiment item span or start time`);
-    if (!constraintsByItem.has(itemId)) constraintsByItem.set(itemId, fetchConstraints(itemId));
+    const constraints = constraintsByItem.get(itemId) ?? fetchConstraints(itemId);
+    constraintsByItem.set(itemId, constraints);
     return {
       traceId: generation.traceId,
       observationId: generation.id,
@@ -36,7 +37,7 @@ export async function sessionGenerations(sessionId: string, fetchObs: () => Prom
       environment: generation.environment ?? undefined,
       output: generation.output || undefined,
       itemId,
-      constraints: await constraintsByItem.get(itemId)!,
+      constraints: await constraints,
     };
   }));
 }

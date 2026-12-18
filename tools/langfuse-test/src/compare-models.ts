@@ -13,6 +13,7 @@ import { runEachModel } from "./lib/compare/runEachModel.js";
 import { runStamp } from "./lib/compare/runStamp.js";
 import { callRow, summaryTable, type CallRow } from "./lib/compare/summaryTable.js";
 import { verifyExport, type Pair } from "./lib/compare/verifyExport.js";
+import { FIRST_USER_ARGUMENT } from "./lib/args/firstUserArgument.js";
 import { readPriceTable, type ModelEntry } from "./lib/cost/readPriceTable.js";
 import { datasetItemBody } from "./lib/datasets/datasetItemBody.js";
 import { DATASET_SUFFIX_ENV } from "./lib/datasets/datasetSuffixEnv.js";
@@ -32,8 +33,6 @@ const LABEL = PromptLabel.Staging;
 const DATASET = "shot-scenes";
 const ESTIMATE_OUTPUT_TOKENS = 1500;
 const ESTIMATE_USD_DECIMALS = 4;
-/** process.argv holds node and the script path before the user's arguments. */
-const FIRST_USER_ARGUMENT = 2;
 const RUN_ID_RANDOM_BYTES = 2;
 const MOCK_INPUT_TOKENS = 120;
 const MOCK_OUTPUT_TOKENS = 80;
@@ -218,7 +217,7 @@ function printSummary(plan: RunPlan, records: RunRecords): void {
 /** Every planned pair must be in Langfuse: item span + generation under it. Calls are never repeated. */
 async function checkExport(runId: string, planned: Pair[]): Promise<string[]> {
   await flush();
-  const fetchObs = () => fetchSessionObservations(runId, "core,basic,model,metadata");
+  const fetchObs = () => fetchSessionObservations(langfuse.api, runId, "core,basic,model,metadata");
   const missing = await verifyExport(fetchObs, planned);
   for (const problem of missing) console.error(`export check: ${problem} (calls are not repeated)`);
   return missing;

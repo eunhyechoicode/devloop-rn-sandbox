@@ -1,7 +1,7 @@
 #!/bin/bash
 # Install (first run) and start a local Langfuse with Docker Compose.
 #
-# Follows section 2 of the "Langfuse-Multimodal" doc, with two local changes:
+# Uses the upstream Docker Compose setup, with two local changes so the stack stays private:
 #   - every published port is bound to 127.0.0.1 (web 3000, MinIO 9090, AI Gateway 3031, ...)
 #   - everything runs in an empty environment, so LANGFUSE_* and other variables exported
 #     by the caller cannot override .env (Compose gives the shell precedence).
@@ -158,6 +158,8 @@ ENV
 fi
 
 # Bind the ports that docker-compose.yml publishes on all interfaces to 127.0.0.1.
+# ${LANGFUSE_AI_GATEWAY_PORT} below is matched literally in the file, not expanded (SC2016).
+# shellcheck disable=SC2016
 sed -e 's/- 3000:3000/- 127.0.0.1:3000:3000/' \
     -e 's/- 9090:9000/- 127.0.0.1:9090:9000/' \
     -e 's/- \${LANGFUSE_AI_GATEWAY_PORT/- 127.0.0.1:${LANGFUSE_AI_GATEWAY_PORT/' \
@@ -208,7 +210,7 @@ echo "All $published published ports are bound to 127.0.0.1"
 "${COMPOSE[@]}" up -d
 
 echo "Waiting for http://127.0.0.1:3000/api/public/health (up to 10 minutes)..."
-for attempt in $(seq 1 120); do
+for _ in $(seq 1 120); do
   if health=$(curl -fsS -m 5 http://127.0.0.1:3000/api/public/health 2>/dev/null); then
     echo "$health"
     "${COMPOSE[@]}" ps

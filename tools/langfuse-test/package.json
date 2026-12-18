@@ -16,7 +16,7 @@
     "lint": "oxlint src"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=26"
   },
   "dependencies": {
     "@google/genai": "^3.11.1",

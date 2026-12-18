@@ -1,4 +1,4 @@
-// 1. One trace with one mock generation. No model cost (guide section 3).
+// 1. One trace with one mock generation. No model cost.
 // First: the settings file is read and shell LANGFUSE_* values are dropped before the Langfuse SDK loads.
 import "./lib/langfuse/otel.js";
 import { generation } from "./lib/observe/generation.js";
