@@ -248,3 +248,74 @@ Where to look for the scores (places to check; not all are confirmed to show gen
 - the generation itself, and its trace, in the trace view;
 - the score columns of the **Traces** and **Sessions** lists;
 - the **Datasets** compare view of the runs. Whether it shows generation-level scores is still open.
+
+## Reading Langfuse from Claude Code and Codex (MCP)
+
+The local Langfuse has a built-in MCP server. Coding agents on the server host can read traces,
+scores and datasets through it. The steps below keep both clients read-only.
+
+**Key.** In the Langfuse UI, create a separate API key for MCP. Never reuse the scripts' own
+`LANGFUSE_SECRET_KEY`. Put only its secret key in a separate file. `read -rs` keeps the key out of the terminal and the
+shell history:
+
+```bash
+mkdir -p ~/.config/langfuse-test
+printf 'MCP secret key: '; read -rs key; printf '\n'
+(umask 077; printf 'LANGFUSE_MCP_SECRET_KEY=%s\n' "$key" > ~/.config/langfuse-test/langfuse-mcp.env)
+unset key; chmod 600 ~/.config/langfuse-test/langfuse-mcp.env
+```
+
+**Endpoint.**
+- URL: `http://localhost:3000/api/public/mcp`, over streamable HTTP.
+- Header: `Authorization: Bearer <secret key>`.
+- Use `localhost`: the server refuses `http://127.0.0.1:3000` with 403 "Invalid Host header".
+
+Both clients below start with only that one variable read from the file:
+
+```bash
+LANGFUSE_MCP_SECRET_KEY="$(sed -n 's/^LANGFUSE_MCP_SECRET_KEY=//p' ~/.config/langfuse-test/langfuse-mcp.env)" claude
+```
+
+**Claude Code.**
+- The repository's `.mcp.json` already defines the server `langfuse`. Run the command above from
+  the repository.
+- The first interactive start asks you to approve this project server.
+- Without the variable, the session still starts, and `claude mcp list` prints
+  `Missing environment variables: LANGFUSE_MCP_SECRET_KEY`.
+- Check with `claude mcp list`, started the same way. A good line reads
+  `langfuse: http://localhost:3000/api/public/mcp (HTTP) - ✔ Connected`.
+- No user configuration is needed. A user-scope server named `langfuse` is shadowed by the
+  project entry.
+- The deny rules cover the name `langfuse` only. A server added under another name is not
+  covered.
+
+**Codex.** Add this to your own `~/.codex/config.toml`; it is not part of the repository:
+
+```toml
+[mcp_servers.langfuse]
+url = "http://localhost:3000/api/public/mcp"
+bearer_token_env_var = "LANGFUSE_MCP_SECRET_KEY"
+enabled_tools = [
+  "listObservations", "getObservation", "listScores", "getScore", "listScoreConfigs",
+  "getScoreConfig", "listPrompts", "getPrompt", "listDatasets", "listDatasetItems",
+  "getMedia", "getMetricsSchema", "queryMetrics",
+]
+```
+
+- Start it like Claude Code above, with `codex` in place of `claude`.
+- Check with `codex mcp list`, started the same way. `langfuse` should be listed as enabled,
+  with `LANGFUSE_MCP_SECRET_KEY` as its bearer token variable.
+
+**Example request** (either client): "List the generations of trace `<trace id>` from the last
+7 days, with their scores."
+
+**Read-only, and what an upgrade changes.**
+- Codex gets an allow list (`enabled_tools`). After a Langfuse upgrade, a new tool stays off
+  until you add it to the list.
+- Claude Code gets deny rules in `.claude/settings.json`, because an allow rule alone does not
+  restrict a session in bypass mode. Each rule blocks the tools whose names start with one word,
+  such as `create*` or `delete*`.
+- After an upgrade, a new write tool whose name starts with a denied word is blocked. One that
+  starts with a new word is **not** blocked until a rule is added.
+- Re-check the rules against the server's tool list on every Langfuse upgrade.
+- These client-side lists do not reduce what the key can do on the server.
