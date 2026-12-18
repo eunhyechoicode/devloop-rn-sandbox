@@ -1,11 +1,14 @@
 // Compare Gemini text models on the same scenes and the same prompt version. One execution makes
 // one Experiment run per model on the dataset, and every trace shares one session ID and the tags
 // `compare-models` (`compare-models-mock` for --mock) + run ID. Default is a dry run; only --run pays.
+// First: the settings file is read and shell LANGFUSE_* values are dropped before the Langfuse SDK loads.
+import { flush } from "./lib/langfuse/otel.js";
 import { randomBytes } from "node:crypto";
 import type { TextPromptClient } from "@langfuse/client";
 import { propagateAttributes, startObservation } from "@langfuse/tracing";
 import { CHARACTERS_PER_TOKEN, estimateCost } from "./lib/compare/estimateCost.js";
 import { CompareFlag, CompareMode, parseCompareArgs } from "./lib/compare/parseCompareArgs.js";
+import { missingCallRows } from "./lib/compare/missingCallRows.js";
 import { runEachModel } from "./lib/compare/runEachModel.js";
 import { runStamp } from "./lib/compare/runStamp.js";
 import { callRow, summaryTable, type CallRow } from "./lib/compare/summaryTable.js";
@@ -18,7 +21,6 @@ import { serverDatasetName } from "./lib/datasets/serverDatasetName.js";
 import { isNotFound } from "./lib/http/isNotFound.js";
 import { stableJson } from "./lib/json/stableJson.js";
 import { langfuse } from "./lib/langfuse/langfuse.js";
-import { flush } from "./lib/langfuse/otel.js";
 import { runStep } from "./lib/observe/generation.js";
 import { runScript } from "./lib/observe/runScript.js";
 import type { StepResult } from "./lib/observe/StepResult.js";
@@ -79,7 +81,7 @@ type RunPlan = {
 /** What the model runs collect for the summary and the export check. */
 type RunRecords = { rows: CallRow[]; runNames: string[]; planned: Pair[] };
 /** What one model's run collects about its own items. */
-type ItemSink = { rows: CallRow[]; failedCalls: string[] };
+type ItemSink = { rows: CallRow[]; failedCalls: string[]; attemptedScenes: string[] };
 
 runScript(async () => {
   const table = readPriceTable();
@@ -169,8 +171,9 @@ async function runOneModel(plan: RunPlan, callModel: ModelCaller, model: string,
   const { dataset, prompt, runId, mode } = plan;
   const runName = `${PROMPT}-v${prompt.version}-${model}-${runStamp(new Date())}`;
   records.runNames.push(runName);
-  records.planned.push(...dataset.items.map((item) => ({ model, runName, itemId: item.id })));
-  const sink: ItemSink = { rows: records.rows, failedCalls: [] };
+  // One push per item, not push(...list): a spread of a very large list throws RangeError.
+  for (const item of dataset.items) records.planned.push({ model, runName, itemId: item.id });
+  const sink: ItemSink = { rows: records.rows, failedCalls: [], attemptedScenes: [] };
   const result = await dataset.runExperiment({
     name: `compare-models ${model}`,
     runName,
@@ -178,6 +181,9 @@ async function runOneModel(plan: RunPlan, callModel: ModelCaller, model: string,
     maxConcurrency: 1, // sequential; the runner never retries a failed item
     task: (item) => runOneItem(plan, callModel, model, item, sink),
   });
+  // An item whose step rejected has no row yet: it gets a failed row with nothing made up. An item
+  // that never reached runStep (skipped, or failed before it) gets none.
+  for (const row of missingCallRows(model, sink.attemptedScenes, records.rows)) records.rows.push(row);
   const returned = result.itemResults.map((itemResult) => (itemResult.item as { id: string }).id);
   return { planned: dataset.items.map((item) => item.id), returned, failedCalls: sink.failedCalls };
 }
@@ -187,8 +193,9 @@ function runOneItem(plan: RunPlan, callModel: ModelCaller, model: string, item: 
   const { prompt, runId, tags, mode } = plan;
   return propagateAttributes({ sessionId: runId, tags, traceName: "compare-models" }, async () => {
     const input = compileFor(prompt, item);
-    const scene = String((item.metadata as { shot_id?: string })?.shot_id);
+    const scene = sceneOf(item);
     const attrs = { model, input, prompt, metadata: { label: LABEL, run_id: runId, mode } };
+    sink.attemptedScenes.push(scene);
     const outcome = await runStep("draft-gemini", attrs, () => callModel(model, input));
     sink.rows.push(callRow(model, scene, outcome));
     if (outcome.ok) return outcome.value;
@@ -196,6 +203,11 @@ function runOneItem(plan: RunPlan, callModel: ModelCaller, model: string, item: 
     sink.failedCalls.push((item as { id: string }).id);
     throw outcome.error;
   });
+}
+
+/** The scene shown in a row: the item's shot id. */
+function sceneOf(item: { metadata?: unknown }): string {
+  return String((item.metadata as { shot_id?: string })?.shot_id);
 }
 
 function printSummary(plan: RunPlan, records: RunRecords): void {

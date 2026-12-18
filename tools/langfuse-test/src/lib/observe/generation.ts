@@ -24,9 +24,10 @@ export async function runStep<T>(
   name: string,
   attrs: LangfuseGenerationAttributes,
   call: () => Promise<StepResult<T>>,
+  // Read before the call, so a broken price table fails before any paid request. Callers leave it
+  // out and get the model's price from the table; a test passes a fixed one.
+  price: ModelPrice | undefined = modelPrice(attrs.model),
 ): Promise<StepOutcome<T>> {
-  // Read the price before the call, so a broken price table fails before any paid request.
-  const price = modelPrice(attrs.model);
   const observation = startObservation(name, attrs, { asType: "generation" });
   const started = Date.now();
   const step: StepContext = { name, observation, price, started };
