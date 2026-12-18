@@ -14,3 +14,4 @@ report, and what the reviews found.
 | [DEV-18](DEV-18-constants-enums/README.md) | R4: Replace hardcoded values with constants and enums | 4 | [#8](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/8) |
 | [DEV-19](DEV-19-short-functions/README.md) | R5: Split long functions into short helpers | 4 | [#10](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/10) |
 | [DEV-32](DEV-32-run-step-outcome/README.md) | R4.5: runStep returns what happened, so callers stop recomputing it; remove middleware | 2 | [#9](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/9) |
+| [DEV-37](DEV-37-refactor-follow-ups/README.md) | R6: Close the small follow-ups left after the langfuse-test refactor | 2 | [#11](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/11) |
