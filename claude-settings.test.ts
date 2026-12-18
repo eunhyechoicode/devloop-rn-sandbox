@@ -1,11 +1,23 @@
 // The project's Claude Code settings must enable exactly the pstack and egm plugins,
-// each from a marketplace pinned to a fixed commit, and nothing else.
+// each from a marketplace pinned to a fixed commit, and deny the Langfuse MCP write tools.
 // require, not a default import: a default import could pick a nested "default" value
 // (with "__esModule": true) and miss forbidden keys at the top level.
 const settings = require('./.claude/settings.json');
 
-test('.claude/settings.json holds only the two pinned marketplaces and two plugins', () => {
-  expect(settings).toStrictEqual({
+const LANGFUSE_TOOL = /^mcp__langfuse__[A-Za-z*]+$/;
+// Read-only tools of the Langfuse MCP server that no deny rule may catch.
+const LANGFUSE_READ_TOOLS = ['getObservation', 'listScores', 'queryMetrics', 'testExternalMediaStorage'];
+// Write tools of the same server that some deny rule must catch.
+const LANGFUSE_WRITE_TOOLS = ['createScore', 'deleteDatasetRun', 'testEvaluator', 'upsertDatasetItem'];
+
+// A deny rule's tool name is a glob that must match the whole name.
+const matchesRule = (rule: string, tool: string) =>
+  new RegExp(`^${rule.split('*').join('.*')}$`).test(`mcp__langfuse__${tool}`);
+
+test('.claude/settings.json holds only the two pinned marketplaces, two plugins and permissions', () => {
+  const { permissions, ...rest } = settings;
+  expect(Object.keys(permissions)).toStrictEqual(['deny']);
+  expect(rest).toStrictEqual({
     extraKnownMarketplaces: {
       'cursor-plugins': {
         source: {
@@ -27,4 +39,15 @@ test('.claude/settings.json holds only the two pinned marketplaces and two plugi
       'egm@egm': true,
     },
   });
+});
+
+test('the deny rules name only Langfuse MCP tools, once each, catch its write tools and spare its read tools', () => {
+  const deny: string[] = settings.permissions.deny;
+  expect(deny.length).toBeGreaterThan(0);
+  expect(deny.filter((rule) => !LANGFUSE_TOOL.test(rule))).toStrictEqual([]);
+  expect(new Set(deny).size).toBe(deny.length);
+  const caught = LANGFUSE_READ_TOOLS.filter((tool) => deny.some((rule) => matchesRule(rule, tool)));
+  expect(caught).toStrictEqual([]);
+  const missed = LANGFUSE_WRITE_TOOLS.filter((tool) => !deny.some((rule) => matchesRule(rule, tool)));
+  expect(missed).toStrictEqual([]);
 });

@@ -18,5 +18,24 @@
   "enabledPlugins": {
     "pstack@cursor-plugins": true,
     "egm@egm": true
+  },
+  "permissions": {
+    "deny": [
+      "mcp__langfuse__add*",
+      "mcp__langfuse__attach*",
+      "mcp__langfuse__batch*",
+      "mcp__langfuse__configure*",
+      "mcp__langfuse__convert*",
+      "mcp__langfuse__create*",
+      "mcp__langfuse__delete*",
+      "mcp__langfuse__detach*",
+      "mcp__langfuse__run*",
+      "mcp__langfuse__save*",
+      "mcp__langfuse__set*",
+      "mcp__langfuse__submit*",
+      "mcp__langfuse__testEvaluator",
+      "mcp__langfuse__update*",
+      "mcp__langfuse__upsert*"
+    ]
   }
 }
