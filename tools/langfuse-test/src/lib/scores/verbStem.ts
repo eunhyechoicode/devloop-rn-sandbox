@@ -1,0 +1,24 @@
+/** Endings of regular English verb forms, longest first: stopping, stopped, stops. */
+const VERB_ENDINGS = ["ing", "ed", "s"];
+/** A stem must keep at least this many letters, so "sing" or "red" are not cut down to one letter. */
+const MIN_STEM_LENGTH = 3;
+const VOWELS = "aeiou";
+const SILENT_E = "e";
+/** Negative indexes count from the end of the word. */
+const LAST_LETTER = -1;
+const LETTER_BEFORE_LAST = -2;
+
+/**
+ * The shared stem of a regular verb's forms, lower-case: stops, stop, stopping and stopped all
+ * give "stop"; closes, closing and closed give "clos". One ending is cut, then a doubled final
+ * consonant (stopp, pull) and a final e. Irregular verbs (ran, took) are out of scope.
+ */
+export function verbStem(word: string): string {
+  let stem = word.toLowerCase();
+  const ending = VERB_ENDINGS.find((suffix) => stem.endsWith(suffix) && stem.length - suffix.length >= MIN_STEM_LENGTH);
+  if (ending) stem = stem.slice(0, -ending.length);
+  const last = stem.at(LAST_LETTER) ?? "";
+  if (stem.length > MIN_STEM_LENGTH && last === stem.at(LETTER_BEFORE_LAST) && !VOWELS.includes(last)) stem = stem.slice(0, LAST_LETTER);
+  if (stem.length > MIN_STEM_LENGTH && stem.endsWith(SILENT_E)) stem = stem.slice(0, LAST_LETTER);
+  return stem;
+}

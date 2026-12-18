@@ -43,7 +43,7 @@ test("action rule: only the first word of the action is needed", () => {
   assert.deepEqual(ruleOf("Red umbrella; she stops.", ConstraintRule.Action), {
     rule: ConstraintRule.Action,
     passed: true,
-    reason: 'action word "stops" found',
+    reason: 'action word "stops" found as "stops"',
   });
   assert.equal(ruleOf("Red umbrella in front of a puddle.", ConstraintRule.Action)?.passed, false);
   assert.equal(ruleOf("Red umbrella by the backstops.", ConstraintRule.Action)?.reason, 'action word "stops" missing');
