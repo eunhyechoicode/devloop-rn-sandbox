@@ -33,6 +33,7 @@ npm run smoke          # 1. mock trace, no model cost (guide section 3)
 npm run sync-prompts   # 2. push prompts/*.yaml to Langfuse, only when changed (section 5)
 npm run gemini-text    # 3. staging prompt → Gemini text model, traced with prompt version
 npm run gemini-video   # 4. Gemini writes a video prompt → Gemini Omni 360p video (paid)
+npm run score-run -- --session <id>   # rule-check scores for a compare-models session; dry run without --run
 npm test               # unit tests of the harness (node:test, no network)
 npm run lint           # oxlint: no one-letter names, no unnamed numbers, functions of at most 25 lines;
                        # *.test.ts may use plain numbers and longer functions (one-letter names still fail)
@@ -99,3 +100,47 @@ In Langfuse:
 - **Sessions:** open the run ID.
 - **Traces:** filter by the tag `compare-models`. The experiment traces are in the environment
   `sdk-experiment`.
+
+## Scoring a comparison run
+
+`score-run` puts one `keeps_constraints` score on every generation of one compare-models session.
+It makes no model call and needs only the session ID that compare-models prints (`session <id> | ...`).
+
+```bash
+npm run score-run -- --session <id>         # dry run: session, generation count, each verdict; writes nothing
+npm run score-run -- --session <id> --run   # writes the scores, then reads them back
+```
+
+Free check on a mock session:
+
+```bash
+LF_DATASET_SUFFIX=-test npm run sync-datasets
+LF_DATASET_SUFFIX=-test npm run compare-models -- --mock   # note the session ID it prints
+npm run score-run -- --session <id> --run   # score check: 12 generations, 12 keeps_constraints scores
+npm run score-run -- --session <id> --run   # again: still 12, the scores were overwritten
+```
+
+- Each score is a BOOLEAN on the generation (trace ID + observation ID). Its comment is one short
+  reason per rule, e.g. `colour "red" missing; action word "stops" found; 2 sentence(s), within the limit of 2`.
+- A re-run overwrites: the score ID is `<observation ID>-keeps_constraints` and its timestamp is the
+  generation's start time, so Langfuse updates the score in place instead of adding one.
+- After `--run` the script reads the scores back until every generation has exactly one, and exits
+  non-zero otherwise. Unknown arguments, a missing session ID and a session without generations stop it.
+- The rule is deliberately approximate. It checks the dataset item's constraints: the colour word
+  appears as a whole word (case-insensitive), the **first word** of the action appears as a whole
+  word, and the text has at most two sentences. `camera_moves` is not checked. A generation
+  without output text fails. A mock run scores `false` on every generation: the mock text has
+  neither the colour nor the action word.
+- Known limits: a session is read as one page of at most 1000 observations. Sentences are counted at
+  `.`, `!` and `?`, so quotes, markdown, numbered lists and abbreviations can be miscounted.
+
+Scoring by hand (`human_quality`, in the Langfuse UI; no setup script):
+1. In the project settings, find the score configs and create a numeric config named
+   `human_quality` with minimum 1 and maximum 5.
+2. Open a generation (or its trace) and use its annotate action to give `human_quality` a value.
+   Score the generation, not the trace: the rule-check scores are on generations too.
+
+Where to look for the scores (places to check; not all are confirmed to show generation scores):
+- the generation itself, and its trace, in the trace view;
+- the score columns of the **Traces** and **Sessions** lists;
+- the **Datasets** compare view of the runs. Whether it shows generation-level scores is still open.
