@@ -19,7 +19,7 @@ Expo app used as the target repository for [cao-devloop-kit](https://github.com/
 npm ci && npm test && npm run typecheck && npm run build                  # root app
 node --test tools/tauri-player/scripts/                                    # .youstory packing
 (cd tools/langfuse-test && npm ci && npm run lint && npm run typecheck && npm test)   # the tool
-(cd tools/tauri-player && npm ci && npm run typecheck && npm run build)        # player page
+(cd tools/tauri-player && npm ci && npm run typecheck && npm test && npm run build)   # player page
 (cd tools/tauri-player/src-tauri && cargo check && cargo test)   # with Rust, after the page build
 ```
 
@@ -204,6 +204,6 @@ is set, it has to allow the `youstory:` scheme for fetch (`connect-src`) and for
 (`media-src`).
 
 The Rust side embeds the built page, so `cargo check` and `cargo test` in `src-tauri/` need
-`npm run build` to have written `dist/` first. CI checks only the page (`npm ci`, the typecheck and
-the Vite build); it runs no cargo and no Tauri build. Nobody has seen the window open yet, or a
-video play from the address: the checks so far ran without a graphical session.
+`npm run build` to have written `dist/` first. CI checks only the page (`npm ci`, the typecheck, the
+unit tests and the Vite build); it runs no cargo and no Tauri build. Nobody has seen the window open
+yet, or a video play from the address: the checks so far ran without a graphical session.
