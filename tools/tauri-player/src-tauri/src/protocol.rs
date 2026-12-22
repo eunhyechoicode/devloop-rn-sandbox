@@ -130,7 +130,7 @@ fn send_part(file: &File, part: ByteRange, head: Builder) -> Response<Vec<u8>> {
     }
 }
 
-fn failure(status: StatusCode, text: &str) -> Response<Vec<u8>> {
+pub fn failure(status: StatusCode, text: &str) -> Response<Vec<u8>> {
     finish(start(status, ERROR_TYPE), text.into())
 }
 
