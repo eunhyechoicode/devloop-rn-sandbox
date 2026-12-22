@@ -404,7 +404,7 @@ pub mod tests {
         pack(&index_of(&manifest, pieces), &manifest, pieces)
     }
 
-    fn sample_file() -> String {
+    pub fn sample_file() -> String {
         pack_with(&sample_manifest(), &PIECES)
     }
 
@@ -421,12 +421,20 @@ pub mod tests {
     }
 
     fn open(bytes: impl AsRef<[u8]>) -> Result<Youstory, FormatError> {
+        with_file(bytes, open_youstory)
+    }
+
+    // Writes the bytes to a file of its own, which is removed again after use_file.
+    pub fn with_file<Output>(
+        bytes: impl AsRef<[u8]>,
+        use_file: impl FnOnce(&Path) -> Output,
+    ) -> Output {
         static NEXT_FILE: AtomicU32 = AtomicU32::new(0);
         let number = NEXT_FILE.fetch_add(1, Ordering::Relaxed);
         let name = format!("format-test-{}-{number}.youstory", std::process::id());
         let path = std::env::temp_dir().join(name);
         fs::write(&path, bytes).unwrap();
-        let result = open_youstory(&path);
+        let result = use_file(&path);
         fs::remove_file(&path).unwrap();
         result
     }
