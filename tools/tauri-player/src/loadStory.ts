@@ -1,4 +1,4 @@
-// Loads what the page needs to play the story from the app-internal address (see protocol.rs in
+// Loads what the page needs to play the story from the app-internal address (see protocol/mod.rs in
 // ../src-tauri/src). The types are the parts of the files that the page uses, as
 // ../scripts/make-sample.mjs writes them.
 import type { StoryScene } from './nextSceneId.ts';

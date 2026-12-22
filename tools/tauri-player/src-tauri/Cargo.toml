@@ -1,7 +1,7 @@
 [package]
 name = "tauri-player"
 version = "0.1.0"
-description = "Desktop player for .youstory files: opens one file at start, the page does not play it yet"
+description = "Desktop player for .youstory files: plays the scenes of one story, with subtitles and choices"
 edition = "2024"
 
 [lib]

@@ -1,5 +1,5 @@
 // Reads where the pieces of a .youstory file are, without reading the pieces themselves: the
-// header, the JSON index and manifest.json. ../../scripts/make-sample.mjs writes the format.
+// header, the JSON index and manifest.json. ../../../scripts/make-sample.mjs writes the format.
 mod error;
 mod header;
 mod index;
