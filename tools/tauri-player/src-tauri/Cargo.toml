@@ -5,9 +5,7 @@ description = "Desktop player for .youstory files: an empty Tauri 2 app for now"
 edition = "2024"
 
 [lib]
-# A name apart from the binary's; the crate types are the ones Tauri's template uses.
 name = "tauri_player_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = "2.8.1"
