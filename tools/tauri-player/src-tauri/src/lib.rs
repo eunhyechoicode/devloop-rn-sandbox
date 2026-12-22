@@ -1,4 +1,7 @@
 // The player's Rust side: one window, no plugins and no commands for the page.
+mod format;
+mod protocol;
+
 pub fn run() {
     tauri::Builder::default()
         .run(tauri::generate_context!())
