@@ -226,6 +226,8 @@ is set, it has to allow the `youstory:` scheme for fetch (`connect-src`) and for
 (`media-src`).
 
 The Rust side embeds the built page, so `cargo check` and `cargo test` in `src-tauri/` need
-`npm run build` to have written `dist/` first. CI checks only the page (`npm ci`, the typecheck, the
-unit tests and the Vite build); it runs no cargo and no Tauri build. A person ran the sample on a Mac
-on 2026-12-23 and it worked (DEV-96); the agents' own checks still run without a graphical session.
+`npm run build` to have written `dist/` first. CI checks the page (`npm ci`, the typecheck, the unit
+tests and the Vite build), then the Rust code on Linux (`cargo check` and `cargo test`, with the Rust
+version from `.tool-versions`); it runs no Tauri build. That the Rust code compiles on macOS is
+checked on the dev server only. A person ran the sample on a Mac on 2026-12-23 and it worked (DEV-96);
+the agents' own checks still run without a graphical session.
