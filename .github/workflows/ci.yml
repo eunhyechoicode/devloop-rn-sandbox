@@ -37,5 +37,7 @@ jobs:
         working-directory: tools/tauri-player
       - run: npm run typecheck
         working-directory: tools/tauri-player
+      - run: npm test
+        working-directory: tools/tauri-player
       - run: npm run build
         working-directory: tools/tauri-player

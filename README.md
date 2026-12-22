@@ -8,7 +8,7 @@ Expo app used as the target repository for [cao-devloop-kit](https://github.com/
 - `tools/langfuse-test/`: TypeScript scripts that send traces, prompts, datasets and scores to a local Langfuse (see its README);
 - `infra/langfuse/`: scripts that install and start that local Langfuse with Docker Compose;
 - `tools/agentplay/`: `view.sh`, which starts the agentplay session viewer on demand;
-- `tools/tauri-player/`: a Tauri 2 player app (React, Vite, TypeScript) that does not play yet, and
+- `tools/tauri-player/`: a Tauri 2 player app (React, Vite, TypeScript) for `.youstory` files, and
   `scripts/make-sample.mjs`, which writes a small sample `.youstory` file;
 - `doc-tasks/`: one folder of task records per finished Story.
 - `.tool-versions`: pins the project's Python version (3.14.3).
@@ -19,7 +19,7 @@ Expo app used as the target repository for [cao-devloop-kit](https://github.com/
 npm ci && npm test && npm run typecheck && npm run build                  # root app
 node --test tools/tauri-player/scripts/                                    # .youstory packing
 (cd tools/langfuse-test && npm ci && npm run lint && npm run typecheck && npm test)   # the tool
-(cd tools/tauri-player && npm ci && npm run typecheck && npm run build)        # player page
+(cd tools/tauri-player && npm ci && npm run typecheck && npm test && npm run build)   # player page
 (cd tools/tauri-player/src-tauri && cargo check && cargo test)   # with Rust, after the page build
 ```
 
@@ -167,10 +167,10 @@ writes is committed. If ffmpeg is missing or fails, the script prints one line a
 ## Tauri player (`tools/tauri-player/`)
 
 A Tauri 2 app (React + Vite + TypeScript, npm). At start its Rust side opens one `.youstory` file
-and answers an app-internal address from it. The page does not use that address yet: the window
-still shows only a fixed heading. The app has its own `package.json` and `package-lock.json`, and
-its Rust side in `src-tauri/` has its own `Cargo.lock`. It needs Node, Rust stable through rustup,
-and macOS.
+and answers an app-internal address from it. The page loads the story from that address and plays it
+scene by scene, with subtitles, choices and one Play/Pause button, or shows a message that says what
+could not be loaded. The app has its own `package.json` and `package-lock.json`, and its Rust side
+in `src-tauri/` has its own `Cargo.lock`. It needs Node, Rust stable through rustup, and macOS.
 
 Generate the sample first (see "Sample story" above). Then, from `tools/tauri-player/`:
 
@@ -178,6 +178,27 @@ Generate the sample first (see "Sample story" above). Then, from `tools/tauri-pl
 npm ci
 npm run tauri dev
 ```
+
+What to look for with the sample, on a screen and with the sound on:
+
+1. The title "Sample story", then the first clip: navy, with a tone and the line "Which way?".
+2. At 3 seconds two buttons: "Forest path" and "River path". Press "River path". The clip plays on
+   to its end, then comes the maroon clip with "You took the river path.". This is the press that
+   proves that a choice works, because "Forest path" is also the default.
+3. After the second clip: "The end" and the button "Restart". Press it: the navy clip starts again.
+4. Press "Forest path" this time: the green clip with "You took the forest path.".
+5. Restart once more and press nothing: the green clip again, as the default.
+
+When something fails, the page says so:
+
+- `Cannot load ...`, `Cannot read ...` or `Cannot use ...` in place of the title: a part of the
+  story that could not be loaded, and why.
+- `Waiting for the clip...` next to the Play/Pause button, until the clip plays. If it stays, the
+  clip does not arrive.
+- `Scene s001 did not start: NotAllowedError.`: the web view does not let a clip with sound start by
+  itself. Press "Play".
+- `Scene s001 cannot be played: MediaError code 4, ...`: the clip failed. Code 2 is a failed read, 3
+  a clip that cannot be decoded, 4 a clip that is missing or in a format that is not supported.
 
 The app opens the file that the variable `YOUSTORY_FILE` names. When the variable is unset or
 empty, it opens the generated sample, `tools/tauri-player/sample/sample.youstory`. A relative path
@@ -190,7 +211,7 @@ YOUSTORY_FILE=/absolute/path/to/story.youstory npm run tauri dev
 
 The file is opened once. After fixing the file or changing the variable, restart the app.
 
-The page can ask for two addresses. They exist only inside the app, without a network port:
+The page asks for two addresses. They exist only inside the app, without a network port:
 
 - `youstory://localhost/m/current`: the manifest;
 - `youstory://localhost/b/<sha256>`: one piece, by its SHA-256 in the manifest. One answer holds at
@@ -204,6 +225,7 @@ is set, it has to allow the `youstory:` scheme for fetch (`connect-src`) and for
 (`media-src`).
 
 The Rust side embeds the built page, so `cargo check` and `cargo test` in `src-tauri/` need
-`npm run build` to have written `dist/` first. CI checks only the page (`npm ci`, the typecheck and
-the Vite build); it runs no cargo and no Tauri build. Nobody has seen the window open yet, or a
-video play from the address: the checks so far ran without a graphical session.
+`npm run build` to have written `dist/` first. CI checks only the page (`npm ci`, the typecheck, the
+unit tests and the Vite build); it runs no cargo and no Tauri build. Nobody has seen this on a
+screen yet, neither the window nor a clip playing from the address with its sound: the checks so far
+ran without a graphical session.
