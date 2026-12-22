@@ -8,7 +8,7 @@ Expo app used as the target repository for [cao-devloop-kit](https://github.com/
 - `tools/langfuse-test/`: TypeScript scripts that send traces, prompts, datasets and scores to a local Langfuse (see its README);
 - `infra/langfuse/`: scripts that install and start that local Langfuse with Docker Compose;
 - `tools/agentplay/`: `view.sh`, which starts the agentplay session viewer on demand;
-- `tools/tauri-player/`: an empty Tauri 2 player app (React, Vite, TypeScript), and
+- `tools/tauri-player/`: a Tauri 2 player app (React, Vite, TypeScript) that does not play yet, and
   `scripts/make-sample.mjs`, which writes a small sample `.youstory` file;
 - `doc-tasks/`: one folder of task records per finished Story.
 - `.tool-versions`: pins the project's Python version (3.14.3).
@@ -166,16 +166,44 @@ writes is committed. If ffmpeg is missing or fails, the script prints one line a
 
 ## Tauri player (`tools/tauri-player/`)
 
-An empty Tauri 2 app (React + Vite + TypeScript, npm): for now one window with a fixed heading. It
-has its own `package.json` and `package-lock.json`, and its Rust side in `src-tauri/` has its own
-`Cargo.lock`. It needs Node, Rust stable through rustup, and macOS. From `tools/tauri-player/`:
+A Tauri 2 app (React + Vite + TypeScript, npm). At start its Rust side opens one `.youstory` file
+and answers an app-internal address from it. The page does not use that address yet: the window
+still shows only a fixed heading. The app has its own `package.json` and `package-lock.json`, and
+its Rust side in `src-tauri/` has its own `Cargo.lock`. It needs Node, Rust stable through rustup,
+and macOS.
+
+Generate the sample first (see "Sample story" above). Then, from `tools/tauri-player/`:
 
 ```bash
 npm ci
 npm run tauri dev
 ```
 
+The app opens the file that the variable `YOUSTORY_FILE` names. When the variable is unset or
+empty, it opens the generated sample, `tools/tauri-player/sample/sample.youstory`. A relative path
+in the variable is relative to the working directory of the app's process, so an absolute path is
+the safe choice:
+
+```bash
+YOUSTORY_FILE=/absolute/path/to/story.youstory npm run tauri dev
+```
+
+The file is opened once. After fixing the file or changing the variable, restart the app.
+
+The page can ask for two addresses. They exist only inside the app, without a network port:
+
+- `youstory://localhost/m/current`: the manifest;
+- `youstory://localhost/b/<sha256>`: one piece, by its SHA-256 in the manifest. One answer holds at
+  most 1 MiB, so a larger piece needs an HTTP `Range`.
+
+A file that is missing or broken does not stop the app: every request is then answered with status
+500 and the reason as text.
+
+The content security policy is still unset (`"csp": null` in `src-tauri/tauri.conf.json`). When one
+is set, it has to allow the `youstory:` scheme for fetch (`connect-src`) and for media
+(`media-src`).
+
 The Rust side embeds the built page, so `cargo check` and `cargo test` in `src-tauri/` need
 `npm run build` to have written `dist/` first. CI checks only the page (`npm ci`, the typecheck and
-the Vite build); it runs no cargo and no Tauri build. Nobody has seen the window open yet: the
-checks so far ran without a graphical session.
+the Vite build); it runs no cargo and no Tauri build. Nobody has seen the window open yet, or a
+video play from the address: the checks so far ran without a graphical session.
