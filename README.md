@@ -148,7 +148,7 @@ paths and the start of prompts.
 
 `tools/tauri-player/scripts/make-sample.mjs` writes a small sample story as one `.youstory` file.
 It makes three 5-second clips with ffmpeg (a solid colour and a tone each, H.264 + AAC), adds the
-story, a timeline per scene and the Korean text track, and packs them into one file. The story
+story, a timeline per scene and the English text track, and packs them into one file. The story
 has a start scene with a choice between two endings.
 
 It needs Node and `ffmpeg` on the PATH; it has no npm dependencies. From the repository root:

@@ -14,7 +14,7 @@ export const HEADER_PADDING = ' ';
 export const PACK_VERSION = 1;
 export const MANIFEST_NAME = 'manifest.json';
 export const STORY_NAME = 'story.json';
-export const TRACK_ID = 'ko';
+export const TRACK_ID = 'en';
 export const TEXT_TRACK_NAME = `tracks/${TRACK_ID}/text.json`;
 
 // The order of the piece kinds in the file; a name that matches none of them is refused.
@@ -41,7 +41,7 @@ export const orderPieces = (pieces) =>
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 // The manifest lists every piece but itself in `blobs`, with its SHA-256 and size.
-export const buildManifest = (titleKo, pieces) => {
+export const buildManifest = (titleEn, pieces) => {
   const blobs = {};
   for (const piece of orderPieces(pieces)) {
     blobs[piece.name] = { sha256: sha256(piece.bytes), size: piece.bytes.length };
@@ -49,7 +49,7 @@ export const buildManifest = (titleKo, pieces) => {
   const manifest = {
     format: '1.0',
     kind: 'play',
-    title: { ko: titleKo },
+    title: { en: titleEn },
     entry: STORY_NAME,
     tracks: [{ id: TRACK_ID, kinds: ['text'], default: true }],
     blobs,
@@ -89,8 +89,8 @@ const buildHeader = (indexLength) => {
 };
 
 // Returns the bytes of one .youstory file holding a new manifest.json and the given pieces.
-export const packYoustory = (titleKo, pieces) => {
-  const ordered = orderPieces([buildManifest(titleKo, pieces), ...pieces]);
+export const packYoustory = (titleEn, pieces) => {
+  const ordered = orderPieces([buildManifest(titleEn, pieces), ...pieces]);
   const indexBytes = settleIndex(ordered);
   return Buffer.concat([
     buildHeader(indexBytes.length),
@@ -100,15 +100,15 @@ export const packYoustory = (titleKo, pieces) => {
 };
 
 // The sample story: s001 offers a choice between s002 and s003, which are endings.
-export const SAMPLE_TITLE_KO = '샘플 이야기';
+export const SAMPLE_TITLE_EN = 'Sample story';
 export const SAMPLE_SCENES = [
-  { id: 's001', colour: 'navy', toneHertz: 440, line: '어느 길로 갈까?' },
-  { id: 's002', colour: 'darkgreen', toneHertz: 554, line: '숲길을 골랐다.' },
-  { id: 's003', colour: 'maroon', toneHertz: 659, line: '강가 길을 골랐다.' },
+  { id: 's001', colour: 'navy', toneHertz: 440, line: 'Which way?' },
+  { id: 's002', colour: 'darkgreen', toneHertz: 554, line: 'You took the forest path.' },
+  { id: 's003', colour: 'maroon', toneHertz: 659, line: 'You took the river path.' },
 ];
 const START_SCENE_CHOICES = [
-  { id: 's001.c1', to: 's002', text: '숲길' },
-  { id: 's001.c2', to: 's003', text: '강가 길' },
+  { id: 's001.c1', to: 's002', text: 'Forest path' },
+  { id: 's001.c2', to: 's003', text: 'River path' },
 ];
 const START_SCENE_DEFAULT = 's002';
 export const CLIP_SECONDS = 5;
@@ -204,7 +204,7 @@ const makeClip = (scene) => {
 const writeSample = () => {
   mkdirSync(SAMPLE_DIR, { recursive: true });
   const clips = SAMPLE_SCENES.map(makeClip);
-  writeFileSync(SAMPLE_FILE, packYoustory(SAMPLE_TITLE_KO, buildSamplePieces(clips)));
+  writeFileSync(SAMPLE_FILE, packYoustory(SAMPLE_TITLE_EN, buildSamplePieces(clips)));
   console.log(`wrote ${SAMPLE_FILE}`);
 };
 

@@ -8,7 +8,7 @@ import { buildSamplePieces, packYoustory } from './make-sample.mjs';
 const HEADER_SIZE = 4096;
 const SPACE = 0x20;
 const INDEX_LINE = /^index (\d{12}) (\d{12})$/;
-const TITLE = '샘플 이야기';
+const TITLE = 'Sample story';
 
 const piece = (name, text) => ({ name, bytes: Buffer.from(text, 'utf8') });
 
@@ -16,7 +16,7 @@ const piece = (name, text) => ({ name, bytes: Buffer.from(text, 'utf8') });
 const FAKE_PIECES = [
   piece('media/video/b.mp4', 'fake-mp4-bbbbbbbb'),
   piece('timeline/2.json', '{"t":2,"pad":"xx"}'),
-  piece('tracks/ko/text.json', '{"text":"안녕"}'),
+  piece('tracks/en/text.json', '{"text":"Hello"}'),
   piece('media/video/a.mp4', 'fake-mp4-a'),
   piece('story.json', '{"story":true}'),
   piece('timeline/1.json', '{"t":1}'),
@@ -26,7 +26,7 @@ const FILE_ORDER = [
   'story.json',
   'timeline/1.json',
   'timeline/2.json',
-  'tracks/ko/text.json',
+  'tracks/en/text.json',
   'media/video/a.mp4',
   'media/video/b.mp4',
 ];
@@ -117,9 +117,9 @@ test('manifest.json has the fixed fields and a matching SHA-256 and size for eve
   const manifest = JSON.parse(readPiece(file, manifestEntry).toString('utf8'));
   assert.equal(manifest.format, '1.0');
   assert.equal(manifest.kind, 'play');
-  assert.deepEqual(manifest.title, { ko: TITLE });
+  assert.deepEqual(manifest.title, { en: TITLE });
   assert.equal(manifest.entry, 'story.json');
-  assert.deepEqual(manifest.tracks, [{ id: 'ko', kinds: ['text'], default: true }]);
+  assert.deepEqual(manifest.tracks, [{ id: 'en', kinds: ['text'], default: true }]);
   assert.deepEqual(Object.keys(manifest.blobs).sort(), FILE_ORDER.slice(1).sort());
   for (const entry of index.entries.slice(1)) {
     const bytes = readPiece(file, entry);
@@ -167,7 +167,7 @@ test('each timeline shows its clip and one line; only s001 has the choice at 3.0
 });
 
 test('the text track is a flat map with a string for every line and choice ID', () => {
-  const texts = readSampleJson('tracks/ko/text.json');
+  const texts = readSampleJson('tracks/en/text.json');
   const lineIds = SCENE_IDS.map(
     (sceneId) => readSampleJson(`timeline/${sceneId}.json`).lines[0].id,
   );
