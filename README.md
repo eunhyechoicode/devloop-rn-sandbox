@@ -11,7 +11,7 @@ Expo app used as the target repository for [cao-devloop-kit](https://github.com/
 - `tools/tauri-player/`: a Tauri 2 player app (React, Vite, TypeScript) for `.youstory` files, and
   `scripts/make-sample.mjs`, which writes a small sample `.youstory` file;
 - `doc-tasks/`: one folder of task records per finished Story.
-- `.tool-versions`: pins the project's Python version (3.14.3).
+- `.tool-versions`: pins the project's Python (3.14.3) and Rust (1.100.1) versions.
 
 ## Checks
 
@@ -170,7 +170,8 @@ A Tauri 2 app (React + Vite + TypeScript, npm). At start its Rust side opens one
 and answers an app-internal address from it. The page loads the story from that address and plays it
 scene by scene, with subtitles, choices and one Play/Pause button, or shows a message that says what
 could not be loaded. The app has its own `package.json` and `package-lock.json`, and its Rust side
-in `src-tauri/` has its own `Cargo.lock`. It needs Node, Rust stable through rustup, and macOS.
+in `src-tauri/` has its own `Cargo.lock`. It needs Node, Rust 1.100.1, pinned in `.tool-versions`,
+and macOS. `mise install` in the repository folder installs the pinned versions.
 
 Generate the sample first (see "Sample story" above). Then, from `tools/tauri-player/`:
 
@@ -226,6 +227,5 @@ is set, it has to allow the `youstory:` scheme for fetch (`connect-src`) and for
 
 The Rust side embeds the built page, so `cargo check` and `cargo test` in `src-tauri/` need
 `npm run build` to have written `dist/` first. CI checks only the page (`npm ci`, the typecheck, the
-unit tests and the Vite build); it runs no cargo and no Tauri build. Nobody has seen this on a
-screen yet, neither the window nor a clip playing from the address with its sound: the checks so far
-ran without a graphical session.
+unit tests and the Vite build); it runs no cargo and no Tauri build. A person ran the sample on a Mac
+on 2026-12-23 and it worked (DEV-96); the agents' own checks still run without a graphical session.
