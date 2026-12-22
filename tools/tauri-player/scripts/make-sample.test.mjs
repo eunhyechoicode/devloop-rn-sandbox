@@ -50,9 +50,9 @@ const readPiece = (file, entry) => file.subarray(entry.offset, entry.offset + en
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 const file = packYoustory(TITLE, FAKE_PIECES);
-const index = readIndex(file);
 
 test('the header is 4,096 bytes of UTF-8 padded with spaces, first and last line as specified', () => {
+  const index = readIndex(file);
   const { lines, textEnd } = readHeaderLines(file);
   assert.equal(file[HEADER_SIZE], '{'.charCodeAt(0));
   assert.ok(file.subarray(textEnd, HEADER_SIZE).every((byte) => byte === SPACE));
@@ -65,6 +65,7 @@ test('the header is 4,096 bytes of UTF-8 padded with spaces, first and last line
 });
 
 test('the index lists the pieces in file order, back to back after the index, to the end', () => {
+  const index = readIndex(file);
   assert.equal(index.pack, 1);
   assert.deepEqual(
     index.entries.map((entry) => entry.name),
@@ -92,18 +93,19 @@ test('every index entry points at exactly the bytes of its piece', () => {
   assertEntriesPointAtPieces(file, FAKE_PIECES);
 });
 
-// Somewhere in this range the offsets after the big piece grow from four to five digits only
-// once the index's own length is counted, so the index length changes while it is settled.
-const BIG_PIECE_SIZES = { from: 5500, to: 5900 };
+// In this range the offsets of the two clips after the big one reach five digits only once the
+// index's own length is counted, so the index grows while it is settled.
+const BIG_PIECE_SIZES = { from: 4400, to: 5000 };
 
 test('the entries stay right while offsets grow a digit because of the index length', () => {
   for (let size = BIG_PIECE_SIZES.from; size <= BIG_PIECE_SIZES.to; size += 1) {
-    const pieces = [piece('media/video/big.mp4', 'v'.repeat(size)), ...FAKE_PIECES];
+    const pieces = [piece('media/video/0.mp4', 'v'.repeat(size)), ...FAKE_PIECES];
     assertEntriesPointAtPieces(packYoustory(TITLE, pieces), pieces);
   }
 });
 
 test('manifest.json has the fixed fields and a matching SHA-256 and size for every other piece', () => {
+  const index = readIndex(file);
   const manifestEntry = index.entries.find((entry) => entry.name === 'manifest.json');
   const manifest = JSON.parse(readPiece(file, manifestEntry).toString('utf8'));
   assert.equal(manifest.format, '1.0');
