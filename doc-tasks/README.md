@@ -29,4 +29,5 @@ report, and what the reviews found.
 | [DEV-77](DEV-77-sample-youstory/README.md) | Tauri player test 1/4: generate a small sample.youstory file | 4 | [#23](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/23) |
 | [DEV-78](DEV-78-empty-tauri-app/README.md) | Tauri player test 2/4: empty Tauri 2 app with React + Vite | 2 | [#24](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/24) |
 | [DEV-79](DEV-79-read-youstory-serve-ranges/README.md) | Tauri player test 3/4: read the .youstory file and serve video ranges | 2 | [#25](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/25) |
+| [DEV-80](DEV-80-play-scenes-subtitles-choice/README.md) | Tauri player test 4/4: play the scenes with subtitles and a choice | 4 | [#27](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/27) |
 | [DEV-90](DEV-90-open-sample-register-scheme/README.md) | Tauri player test 3b/4: open the sample file at start and register the app-internal address | 2 | [#26](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/26) |
