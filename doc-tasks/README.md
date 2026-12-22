@@ -28,3 +28,4 @@ report, and what the reviews found.
 | [DEV-66](DEV-66-langfuse-mcp-clients/README.md) | Connect the Langfuse MCP server to Claude Code and Codex, read only | 2 | [#20](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/20) |
 | [DEV-77](DEV-77-sample-youstory/README.md) | Tauri player test 1/4: generate a small sample.youstory file | 4 | [#23](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/23) |
 | [DEV-78](DEV-78-empty-tauri-app/README.md) | Tauri player test 2/4: empty Tauri 2 app with React + Vite | 2 | [#24](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/24) |
+| [DEV-79](DEV-79-read-youstory-serve-ranges/README.md) | Tauri player test 3/4: read the .youstory file and serve video ranges | 2 | [#25](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/25) |
