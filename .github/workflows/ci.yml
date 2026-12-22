@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # shellcheck comes with the ubuntu-latest runner image.
-      - run: shellcheck --version && shellcheck infra/langfuse/*.sh
+      - run: shellcheck --version && shellcheck infra/langfuse/*.sh tools/agentplay/*.sh
       - uses: actions/setup-node@v7
         with:
           node-version: 26

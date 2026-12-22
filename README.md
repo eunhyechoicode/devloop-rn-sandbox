@@ -7,6 +7,7 @@ Expo app used as the target repository for [cao-devloop-kit](https://github.com/
 - the repository root: a small Expo (React Native) app;
 - `tools/langfuse-test/`: TypeScript scripts that send traces, prompts, datasets and scores to a local Langfuse (see its README);
 - `infra/langfuse/`: scripts that install and start that local Langfuse with Docker Compose;
+- `tools/agentplay/`: `view.sh`, which starts the agentplay session viewer on demand;
 - `doc-tasks/`: one folder of task records per finished Story.
 - `.tool-versions`: pins the project's Python version (3.14.3).
 
@@ -96,3 +97,47 @@ Never use `--auto-update`, and never run `/understand-publish`: it uploads the g
 Caution: the first analysis is expensive. If the laptop uses the same Claude account as the
 agents, run it when the loop is idle. The layers and descriptions in the graph are LLM output, so
 a person checks them before relying on them.
+
+## agentplay (on the agent machine, on demand)
+
+agentplay is a session viewer. It reads the agents' session logs (`~/.claude/projects`,
+`~/.codex/sessions`) read-only and draws what each session read, edited, retried and failed. It
+is a standalone program, not a plugin, hook or MCP server. Unlike Understand-Anything, it runs on
+the machine where the agents run. It is not a service and is not started from the Story loop or
+CI: a person starts it to review a Story and stops it afterwards.
+
+It needs `uv` for the agents' user. `tools/agentplay/view.sh` runs a pinned agentplay version
+through `uvx`, so nothing is downloaded until a person starts it; the first start downloads that
+version. Run it as the same user as the agents, in a separate SSH window from the agent tmux
+sessions:
+
+```bash
+tools/agentplay/view.sh [--since 7d]
+```
+
+`--since` sets how far back sessions are shown (default `7d`). The script stops if something
+already listens on `127.0.0.1:7317`. It prints the tunnel to open on your laptop and the address
+to browse to:
+
+```bash
+ssh -N -L 7317:127.0.0.1:7317 <user>@<host>
+```
+
+then `http://127.0.0.1:7317`. Ctrl-C in the SSH window stops the viewer.
+
+To find a Story's sessions, search by the Story key in the session title. `agentplay` is not on
+the PATH: on the agent machine, replace the leading `agentplay` in the `list`, `stats` and
+`export` commands below with `AGENTPLAY_NO_NETWORK=1 uvx agentplay@0.2.6`, the same pinned form
+`view.sh` uses. Other views:
+
+```bash
+agentplay list --agents codex --since 1d --sort errors --limit 20
+agentplay stats --since 7d
+```
+
+To share one session, use `agentplay export` with `--path-mode dirs_only --no-titles`, and remove
+`remote` before it leaves the machine.
+
+Caution: the viewer is not live. Its cost is a list-price estimate, not a bill. Sessions over 20k
+events are cut. agentplay keeps its own data in `~/.agentplay`, which holds repository names,
+paths and the start of prompts.
