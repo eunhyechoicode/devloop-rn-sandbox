@@ -1,0 +1,119 @@
+// Packs small fake pieces and reads the file back from its bytes, as a reader would.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { Buffer } from 'node:buffer';
+import { packYoustory } from './make-sample.mjs';
+
+const HEADER_SIZE = 4096;
+const SPACE = 0x20;
+const INDEX_LINE = /^index (\d{12}) (\d{12})$/;
+const TITLE = '샘플 이야기';
+
+const piece = (name, text) => ({ name, bytes: Buffer.from(text, 'utf8') });
+
+// Passed in an order unlike the file's, with sizes that differ from each other.
+const FAKE_PIECES = [
+  piece('media/video/b.mp4', 'fake-mp4-bbbbbbbb'),
+  piece('timeline/2.json', '{"t":2,"pad":"xx"}'),
+  piece('tracks/ko/text.json', '{"text":"안녕"}'),
+  piece('media/video/a.mp4', 'fake-mp4-a'),
+  piece('story.json', '{"story":true}'),
+  piece('timeline/1.json', '{"t":1}'),
+];
+const FILE_ORDER = [
+  'manifest.json',
+  'story.json',
+  'timeline/1.json',
+  'timeline/2.json',
+  'tracks/ko/text.json',
+  'media/video/a.mp4',
+  'media/video/b.mp4',
+];
+
+const readHeaderLines = (file) => {
+  const header = file.subarray(0, HEADER_SIZE);
+  let textEnd = header.length;
+  while (textEnd > 0 && header[textEnd - 1] === SPACE) textEnd -= 1;
+  return { lines: header.subarray(0, textEnd).toString('utf8').trimEnd().split('\n'), textEnd };
+};
+
+const readIndex = (file) => {
+  const { lines } = readHeaderLines(file);
+  const [, offset, length] = lines.at(-1).match(INDEX_LINE);
+  const start = Number(offset);
+  return JSON.parse(file.subarray(start, start + Number(length)).toString('utf8'));
+};
+
+const readPiece = (file, entry) => file.subarray(entry.offset, entry.offset + entry.size);
+
+const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
+
+const file = packYoustory(TITLE, FAKE_PIECES);
+const index = readIndex(file);
+
+test('the header is 4,096 bytes of UTF-8 padded with spaces, first and last line as specified', () => {
+  const { lines, textEnd } = readHeaderLines(file);
+  assert.equal(file[HEADER_SIZE], '{'.charCodeAt(0));
+  assert.ok(file.subarray(textEnd, HEADER_SIZE).every((byte) => byte === SPACE));
+  assert.equal(lines[0], 'YOUSTORY/1 play');
+  const [, offset, length] = lines.at(-1).match(INDEX_LINE);
+  assert.equal(Number(offset), HEADER_SIZE);
+  const indexText = file.subarray(HEADER_SIZE, HEADER_SIZE + Number(length)).toString('utf8');
+  assert.deepEqual(JSON.parse(indexText), index);
+  assert.equal(file[HEADER_SIZE + Number(length) - 1], '}'.charCodeAt(0));
+});
+
+test('the index lists the pieces in file order, back to back after the index, to the end', () => {
+  assert.equal(index.pack, 1);
+  assert.deepEqual(
+    index.entries.map((entry) => entry.name),
+    FILE_ORDER,
+  );
+  const { lines } = readHeaderLines(file);
+  const [, , length] = lines.at(-1).match(INDEX_LINE);
+  let expectedOffset = HEADER_SIZE + Number(length);
+  for (const entry of index.entries) {
+    assert.equal(entry.offset, expectedOffset, entry.name);
+    expectedOffset += entry.size;
+  }
+  assert.equal(file.length, expectedOffset);
+});
+
+const assertEntriesPointAtPieces = (packed, pieces) => {
+  const { entries } = readIndex(packed);
+  for (const fake of pieces) {
+    const entry = entries.find((candidate) => candidate.name === fake.name);
+    assert.deepEqual(readPiece(packed, entry), fake.bytes, fake.name);
+  }
+};
+
+test('every index entry points at exactly the bytes of its piece', () => {
+  assertEntriesPointAtPieces(file, FAKE_PIECES);
+});
+
+// Somewhere in this range the offsets after the big piece grow from four to five digits only
+// once the index's own length is counted, so the index length changes while it is settled.
+const BIG_PIECE_SIZES = { from: 5500, to: 5900 };
+
+test('the entries stay right while offsets grow a digit because of the index length', () => {
+  for (let size = BIG_PIECE_SIZES.from; size <= BIG_PIECE_SIZES.to; size += 1) {
+    const pieces = [piece('media/video/big.mp4', 'v'.repeat(size)), ...FAKE_PIECES];
+    assertEntriesPointAtPieces(packYoustory(TITLE, pieces), pieces);
+  }
+});
+
+test('manifest.json has the fixed fields and a matching SHA-256 and size for every other piece', () => {
+  const manifestEntry = index.entries.find((entry) => entry.name === 'manifest.json');
+  const manifest = JSON.parse(readPiece(file, manifestEntry).toString('utf8'));
+  assert.equal(manifest.format, '1.0');
+  assert.equal(manifest.kind, 'play');
+  assert.deepEqual(manifest.title, { ko: TITLE });
+  assert.equal(manifest.entry, 'story.json');
+  assert.deepEqual(manifest.tracks, [{ id: 'ko', kinds: ['text'], default: true }]);
+  assert.deepEqual(Object.keys(manifest.blobs).sort(), FILE_ORDER.slice(1).sort());
+  for (const entry of index.entries.slice(1)) {
+    const bytes = readPiece(file, entry);
+    assert.deepEqual(manifest.blobs[entry.name], { sha256: sha256(bytes), size: bytes.length });
+  }
+});

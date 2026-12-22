@@ -15,6 +15,7 @@ Expo app used as the target repository for [cao-devloop-kit](https://github.com/
 
 ```bash
 npm ci && npm test && npm run typecheck && npm run build                  # root app
+node --test tools/tauri-player/scripts/                                    # .youstory packing
 cd tools/langfuse-test && npm ci && npm run lint && npm run typecheck && npm test   # the tool
 ```
 
