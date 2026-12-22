@@ -36,11 +36,20 @@ impl ByteRange {
 }
 
 #[derive(Debug)]
+pub struct Piece {
+    /// The piece's name in the manifest's `blobs`.
+    pub name: String,
+    pub range: ByteRange,
+}
+
+#[derive(Debug)]
 pub struct Youstory {
+    /// The open file, to read the pieces from.
+    pub file: File,
     /// The bytes of manifest.json.
     pub manifest: Vec<u8>,
     /// Every piece listed in the manifest's `blobs`, by its SHA-256 as written there.
-    pub pieces: HashMap<String, ByteRange>,
+    pub pieces: HashMap<String, Piece>,
 }
 
 #[derive(Debug)]
@@ -144,7 +153,11 @@ pub fn open_youstory(path: &Path) -> Result<Youstory, FormatError> {
         .ok_or_else(|| FormatError::Malformed(format!("the index has no {MANIFEST_NAME}")))?;
     let manifest = read_range(&mut file, *manifest_range)?;
     let pieces = locate_blobs(&manifest, &ranges)?;
-    Ok(Youstory { manifest, pieces })
+    Ok(Youstory {
+        file,
+        manifest,
+        pieces,
+    })
 }
 
 // The caller has checked the range against the file's size.
@@ -193,7 +206,7 @@ fn major_version(first_line: &str) -> Option<&str> {
     is_digits(version).then_some(version)
 }
 
-fn is_digits(text: &str) -> bool {
+pub fn is_digits(text: &str) -> bool {
     !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
 }
 
@@ -283,13 +296,16 @@ fn parse_json<'bytes, Value: Deserialize<'bytes>>(
 fn locate_blobs(
     manifest: &[u8],
     ranges: &HashMap<String, ByteRange>,
-) -> Result<HashMap<String, ByteRange>, FormatError> {
+) -> Result<HashMap<String, Piece>, FormatError> {
     let manifest: Manifest = parse_json(MANIFEST_NAME, manifest)?;
     manifest
         .blobs
         .into_iter()
         .map(|(name, blob)| match ranges.get(&name) {
-            Some(range) if range.size == blob.size => Ok((blob.sha256, *range)),
+            Some(range) if range.size == blob.size => {
+                let range = *range;
+                Ok((blob.sha256, Piece { name, range }))
+            }
             Some(range) => Err(FormatError::Malformed(format!(
                 "{name:?} has size {} in {MANIFEST_NAME} but {} in the index",
                 blob.size, range.size
@@ -302,7 +318,7 @@ fn locate_blobs(
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use std::fs;
     use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -310,33 +326,33 @@ mod tests {
 
     use super::*;
 
-    struct Piece {
-        name: &'static str,
-        sha256: &'static str,
-        text: &'static str,
+    pub struct SamplePiece<'text> {
+        pub name: &'text str,
+        pub sha256: &'text str,
+        pub text: &'text str,
     }
 
     // The hashes are made up, as nothing verifies them. Hashes and sizes all differ, so that a
     // mix-up shows.
-    const PIECES: [Piece; 3] = [
-        Piece {
+    const PIECES: [SamplePiece; 3] = [
+        SamplePiece {
             name: "story.json",
             sha256: "5707a1",
             text: r#"{"story":true}"#,
         },
-        Piece {
+        SamplePiece {
             name: "timeline/1.json",
             sha256: "71e1b2",
             text: r#"{"t":1}"#,
         },
-        Piece {
+        SamplePiece {
             name: "media/video/a.mp4",
             sha256: "a1dec3",
             text: "fake-mp4-a",
         },
     ];
 
-    fn sample_manifest() -> Value {
+    fn manifest_of(pieces: &[SamplePiece]) -> Value {
         let mut manifest = json!({
             "format": "1.0",
             "kind": "play",
@@ -345,17 +361,21 @@ mod tests {
             "tracks": [{ "id": "en", "kinds": ["text"], "default": true }],
             "blobs": {},
         });
-        for piece in &PIECES {
+        for piece in pieces {
             manifest["blobs"][piece.name] =
                 json!({ "sha256": piece.sha256, "size": piece.text.len() });
         }
         manifest
     }
 
-    fn index_from(first_offset: usize, manifest: &str) -> Value {
+    fn sample_manifest() -> Value {
+        manifest_of(&PIECES)
+    }
+
+    fn index_from(first_offset: usize, manifest: &str, pieces: &[SamplePiece]) -> Value {
         let mut offset = first_offset;
         let mut entries = Vec::new();
-        let pieces = PIECES.iter().map(|piece| (piece.name, piece.text));
+        let pieces = pieces.iter().map(|piece| (piece.name, piece.text));
         for (name, text) in [("manifest.json", manifest)].into_iter().chain(pieces) {
             entries.push(json!({ "name": name, "offset": offset, "size": text.len() }));
             offset += text.len();
@@ -363,29 +383,33 @@ mod tests {
         json!({ "pack": 1, "entries": entries })
     }
 
-    // Every offset of this small file has four digits, so moving the pieces behind the index
-    // does not change the index's length.
-    fn sample_index(manifest: &str) -> Value {
-        let index_length = index_from(4096, manifest).to_string().len();
-        let index = index_from(4096 + index_length, manifest);
+    // Moving the pieces of these files behind the index gives no offset another digit, so the
+    // index's length does not change.
+    fn index_of(manifest: &str, pieces: &[SamplePiece]) -> Value {
+        let index_length = index_from(4096, manifest, pieces).to_string().len();
+        let index = index_from(4096 + index_length, manifest, pieces);
         assert_eq!(index.to_string().len(), index_length);
         index
     }
 
-    fn pack(index: &Value, manifest: &str) -> String {
+    fn pack(index: &Value, manifest: &str, pieces: &[SamplePiece]) -> String {
         let index = index.to_string();
         let header = format!("YOUSTORY/1 play\nindex {:012} {:012}\n", 4096, index.len());
-        let pieces: String = PIECES.iter().map(|piece| piece.text).collect();
+        let pieces: String = pieces.iter().map(|piece| piece.text).collect();
         format!("{header:<4096}{index}{manifest}{pieces}")
     }
 
-    fn pack_with(manifest: &Value) -> String {
+    fn pack_with(manifest: &Value, pieces: &[SamplePiece]) -> String {
         let manifest = manifest.to_string();
-        pack(&sample_index(&manifest), &manifest)
+        pack(&index_of(&manifest, pieces), &manifest, pieces)
     }
 
     fn sample_file() -> String {
-        pack_with(&sample_manifest())
+        pack_with(&sample_manifest(), &PIECES)
+    }
+
+    pub fn open_file_of(pieces: &[SamplePiece]) -> Youstory {
+        open(pack_with(&manifest_of(pieces), pieces)).unwrap()
     }
 
     // The sample file with one thing changed and every byte after it still in its place.
@@ -424,7 +448,8 @@ mod tests {
                 offset: file.find(piece.text).unwrap() as u64,
                 size: piece.text.len() as u64,
             };
-            assert_eq!(story.pieces[piece.sha256], expected, "{}", piece.name);
+            let found = &story.pieces[piece.sha256];
+            assert_eq!((found.name.as_str(), found.range), (piece.name, expected));
         }
     }
 
@@ -525,9 +550,9 @@ mod tests {
     #[test]
     fn an_offset_plus_size_that_overflows_is_outside_the_file() {
         let manifest = sample_manifest().to_string();
-        let mut index = sample_index(&manifest);
+        let mut index = index_of(&manifest, &PIECES);
         index["entries"][2]["offset"] = json!(u64::MAX);
-        let error = open(pack(&index, &manifest)).unwrap_err();
+        let error = open(pack(&index, &manifest, &PIECES)).unwrap_err();
         assert!(
             matches!(&error, FormatError::EntryOutsideFile { name, .. } if name == "timeline/1.json"),
             "{error:?}"
@@ -585,7 +610,7 @@ mod tests {
         let mut manifest = sample_manifest();
         manifest["blobs"]["story.json"]["size"] = json!(15);
         assert_malformed(
-            pack_with(&manifest),
+            pack_with(&manifest, &PIECES),
             "\"story.json\" has size 15 in manifest.json but 14 in the index",
         );
     }
