@@ -28,6 +28,8 @@ test('without a pick the default is taken', () => {
 
 test('after the last scene the story has ended', () => {
   assert.equal(nextSceneId(sceneWith()), undefined);
+  const withoutNext = { id: 's001', timeline: 'timeline/s001.json' } as StoryScene;
+  assert.equal(nextSceneId(withoutNext), undefined);
 });
 
 test('a pick that the scene does not have counts as no pick', () => {

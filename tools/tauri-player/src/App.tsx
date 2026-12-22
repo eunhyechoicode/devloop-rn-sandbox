@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { loadStory, type LoadedStory } from './loadStory.ts';
+import { Player } from './Player.tsx';
 
 type PageState =
   | { status: 'loading' }
@@ -30,7 +31,7 @@ export const App = () => {
   return (
     <main>
       <h1>{state.story.title}</h1>
-      <p>First scene: {state.story.scenes[0].id}</p>
+      <Player story={state.story} />
     </main>
   );
 };

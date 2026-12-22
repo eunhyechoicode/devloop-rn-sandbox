@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Desktop player for .youstory files: an empty Tauri 2 app for now",
+  "description": "Desktop player for .youstory files: plays the scenes of one story, with subtitles and choices",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
