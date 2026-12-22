@@ -31,11 +31,16 @@ const FILE_ORDER = [
   'media/video/b.mp4',
 ];
 
+const NEWLINE = '\n';
+const INDEX_LINE_START = `${NEWLINE}index `;
+
+// The header text ends with the newline that ends the index line; the padding comes after it.
 const readHeaderLines = (file) => {
   const header = file.subarray(0, HEADER_SIZE);
-  let textEnd = header.length;
-  while (textEnd > 0 && header[textEnd - 1] === SPACE) textEnd -= 1;
-  return { lines: header.subarray(0, textEnd).toString('utf8').trimEnd().split('\n'), textEnd };
+  const indexLineStart = header.indexOf(INDEX_LINE_START) + NEWLINE.length;
+  const textEnd = header.indexOf(NEWLINE, indexLineStart) + NEWLINE.length;
+  const text = header.subarray(0, textEnd - NEWLINE.length).toString('utf8');
+  return { lines: text.split(NEWLINE), textEnd };
 };
 
 const readIndex = (file) => {
@@ -55,7 +60,9 @@ test('the header is 4,096 bytes of UTF-8 padded with spaces, first and last line
   const index = readIndex(file);
   const { lines, textEnd } = readHeaderLines(file);
   assert.equal(file[HEADER_SIZE], '{'.charCodeAt(0));
-  assert.ok(file.subarray(textEnd, HEADER_SIZE).every((byte) => byte === SPACE));
+  const padding = file.subarray(textEnd, HEADER_SIZE);
+  assert.ok(padding.length > 0);
+  assert.ok(padding.every((byte) => byte === SPACE));
   assert.equal(lines[0], 'YOUSTORY/1 play');
   const [, offset, length] = lines.at(-1).match(INDEX_LINE);
   assert.equal(Number(offset), HEADER_SIZE);
