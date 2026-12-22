@@ -8,7 +8,8 @@ Expo app used as the target repository for [cao-devloop-kit](https://github.com/
 - `tools/langfuse-test/`: TypeScript scripts that send traces, prompts, datasets and scores to a local Langfuse (see its README);
 - `infra/langfuse/`: scripts that install and start that local Langfuse with Docker Compose;
 - `tools/agentplay/`: `view.sh`, which starts the agentplay session viewer on demand;
-- `tools/tauri-player/`: `scripts/make-sample.mjs`, which writes a small sample `.youstory` file;
+- `tools/tauri-player/`: an empty Tauri 2 player app (React, Vite, TypeScript), and
+  `scripts/make-sample.mjs`, which writes a small sample `.youstory` file;
 - `doc-tasks/`: one folder of task records per finished Story.
 - `.tool-versions`: pins the project's Python version (3.14.3).
 
@@ -18,6 +19,8 @@ Expo app used as the target repository for [cao-devloop-kit](https://github.com/
 npm ci && npm test && npm run typecheck && npm run build                  # root app
 node --test tools/tauri-player/scripts/                                    # .youstory packing
 cd tools/langfuse-test && npm ci && npm run lint && npm run typecheck && npm test   # the tool
+cd tools/tauri-player && npm ci && npm run typecheck && npm run build          # player page
+cd tools/tauri-player/src-tauri && cargo check && cargo test   # with Rust, after the page build
 ```
 
 ## Claude Code plugins
@@ -160,3 +163,19 @@ node tools/tauri-player/scripts/make-sample.mjs
 It writes the three clips and `sample.youstory` to `tools/tauri-player/sample/`, next to the
 script folder, whatever the current directory is. That folder is ignored by git, so nothing it
 writes is committed. If ffmpeg is missing or fails, the script prints one line and exits non-zero.
+
+## Tauri player (`tools/tauri-player/`)
+
+An empty Tauri 2 app (React + Vite + TypeScript, npm): for now one window with a fixed heading. It
+has its own `package.json` and `package-lock.json`, and its Rust side in `src-tauri/` has its own
+`Cargo.lock`. It needs Node, Rust stable through rustup, and macOS. From `tools/tauri-player/`:
+
+```bash
+npm ci
+npm run tauri dev
+```
+
+The Rust side embeds the built page, so `cargo check` and `cargo test` in `src-tauri/` need
+`npm run build` to have written `dist/` first. CI checks only the page (`npm ci`, the typecheck and
+the Vite build); it runs no cargo and no Tauri build. Nobody has seen the window open yet: the
+checks so far ran without a graphical session.
