@@ -269,12 +269,15 @@ fn checked_entry(entry: IndexEntry, file_size: u64) -> Result<(String, ByteRange
     })
 }
 
+// Decodes the text first: serde_json does not check the UTF-8 of fields that Value leaves out.
 fn parse_json<'bytes, Value: Deserialize<'bytes>>(
     what: &str,
     bytes: &'bytes [u8],
 ) -> Result<Value, FormatError> {
-    serde_json::from_slice(bytes)
-        .map_err(|error| FormatError::Malformed(format!("cannot read {what}: {error}")))
+    let malformed =
+        |error: &dyn fmt::Display| FormatError::Malformed(format!("cannot read {what}: {error}"));
+    let text = std::str::from_utf8(bytes).map_err(|error| malformed(&error))?;
+    serde_json::from_str(text).map_err(|error| malformed(&error))
 }
 
 fn locate_blobs(
@@ -561,6 +564,15 @@ mod tests {
     fn a_manifest_that_is_not_json_is_malformed() {
         let file = sample_file_with("\"kind\":\"play\"", "\"kind\";\"play\"");
         assert_malformed(file, "cannot read manifest.json");
+    }
+
+    #[test]
+    fn a_manifest_with_a_byte_that_is_not_utf8_in_its_title_is_malformed() {
+        let file = sample_file();
+        let title_start = file.find("Sample story").unwrap();
+        let mut bytes = file.into_bytes();
+        bytes[title_start] = 0xFF;
+        assert_malformed(bytes, "cannot read manifest.json");
     }
 
     #[test]
