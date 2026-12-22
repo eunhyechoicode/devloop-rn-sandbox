@@ -167,10 +167,10 @@ writes is committed. If ffmpeg is missing or fails, the script prints one line a
 ## Tauri player (`tools/tauri-player/`)
 
 A Tauri 2 app (React + Vite + TypeScript, npm). At start its Rust side opens one `.youstory` file
-and answers an app-internal address from it. The page does not use that address yet: the window
-still shows only a fixed heading. The app has its own `package.json` and `package-lock.json`, and
-its Rust side in `src-tauri/` has its own `Cargo.lock`. It needs Node, Rust stable through rustup,
-and macOS.
+and answers an app-internal address from it. The page loads the story from that address and shows
+its title and the id of its first scene, or a message that says what could not be loaded; it does
+not play the story yet. The app has its own `package.json` and `package-lock.json`, and its Rust
+side in `src-tauri/` has its own `Cargo.lock`. It needs Node, Rust stable through rustup, and macOS.
 
 Generate the sample first (see "Sample story" above). Then, from `tools/tauri-player/`:
 
@@ -190,7 +190,7 @@ YOUSTORY_FILE=/absolute/path/to/story.youstory npm run tauri dev
 
 The file is opened once. After fixing the file or changing the variable, restart the app.
 
-The page can ask for two addresses. They exist only inside the app, without a network port:
+The page asks for two addresses. They exist only inside the app, without a network port:
 
 - `youstory://localhost/m/current`: the manifest;
 - `youstory://localhost/b/<sha256>`: one piece, by its SHA-256 in the manifest. One answer holds at
