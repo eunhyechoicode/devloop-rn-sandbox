@@ -52,3 +52,7 @@ tools/langfuse-test/outputs/
 # Understand-Anything (local)
 # The Understand-Anything plugin's graph folder, written on a person's laptop.
 .ua/
+
+# Sample story (local)
+# Written by tools/tauri-player/scripts/make-sample.mjs: the three clips and sample.youstory.
+tools/tauri-player/sample/

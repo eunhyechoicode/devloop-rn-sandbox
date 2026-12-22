@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { Buffer } from 'node:buffer';
-import { packYoustory } from './make-sample.mjs';
+import { buildSamplePieces, packYoustory } from './make-sample.mjs';
 
 const HEADER_SIZE = 4096;
 const SPACE = 0x20;
@@ -125,4 +125,66 @@ test('manifest.json has the fixed fields and a matching SHA-256 and size for eve
     const bytes = readPiece(file, entry);
     assert.deepEqual(manifest.blobs[entry.name], { sha256: sha256(bytes), size: bytes.length });
   }
+});
+
+// The sample story, built from three fake clips of different sizes instead of ffmpeg output.
+const FAKE_CLIPS = ['clip-one', 'clip-two-xx', 'clip-three-xxxx'].map((text) => Buffer.from(text));
+const SCENE_IDS = ['s001', 's002', 's003'];
+const CHOICE_EVENT = { type: 'choice', at: 3.0, limit: 2.0 };
+
+const samplePieces = buildSamplePieces(FAKE_CLIPS);
+const readSampleJson = (name) =>
+  JSON.parse(samplePieces.find((sample) => sample.name === name).bytes.toString('utf8'));
+
+test('story.json starts at s001, which offers s002 and s003 with s002 as default; both end', () => {
+  const story = readSampleJson('story.json');
+  assert.deepEqual(story.scenes, [
+    {
+      id: 's001',
+      timeline: 'timeline/s001.json',
+      next: [
+        { choice: 's001.c1', to: 's002' },
+        { choice: 's001.c2', to: 's003' },
+        { default: true, to: 's002' },
+      ],
+    },
+    { id: 's002', timeline: 'timeline/s002.json', next: [] },
+    { id: 's003', timeline: 'timeline/s003.json', next: [] },
+  ]);
+});
+
+test('each timeline shows its clip and one line; only s001 has the choice at 3.0 s', () => {
+  for (const sceneId of SCENE_IDS) {
+    const timeline = readSampleJson(`timeline/${sceneId}.json`);
+    assert.equal(timeline.scene, sceneId);
+    assert.equal(timeline.duration, 5);
+    assert.deepEqual(timeline.visual, [{ video: `media/video/${sceneId}.mp4`, from: 0, to: 5 }]);
+    assert.equal(timeline.lines.length, 1);
+    const [line] = timeline.lines;
+    assert.ok(line.from >= 0 && line.from < line.to && line.to <= timeline.duration, sceneId);
+    assert.deepEqual(timeline.events, sceneId === 's001' ? [CHOICE_EVENT] : [], sceneId);
+  }
+});
+
+test('the text track is a flat map with a string for every line and choice ID', () => {
+  const texts = readSampleJson('tracks/ko/text.json');
+  const lineIds = SCENE_IDS.map(
+    (sceneId) => readSampleJson(`timeline/${sceneId}.json`).lines[0].id,
+  );
+  const choiceIds = readSampleJson('story.json')
+    .scenes.flatMap((scene) => scene.next)
+    .filter((next) => next.choice)
+    .map((next) => next.choice);
+  assert.deepEqual(Object.keys(texts).sort(), [...lineIds, ...choiceIds].sort());
+  for (const text of Object.values(texts)) assert.ok(typeof text === 'string' && text.length > 0);
+});
+
+test('packed, every sample clip reads back through the index byte for byte', () => {
+  const packed = packYoustory(TITLE, samplePieces);
+  const { entries } = readIndex(packed);
+  SCENE_IDS.forEach((sceneId, position) => {
+    const entry = entries.find((candidate) => candidate.name === `media/video/${sceneId}.mp4`);
+    assert.deepEqual(readPiece(packed, entry), FAKE_CLIPS[position], sceneId);
+  });
+  assertEntriesPointAtPieces(packed, samplePieces);
 });
