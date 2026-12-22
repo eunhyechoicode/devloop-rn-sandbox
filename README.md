@@ -125,7 +125,10 @@ ssh -N -L 7317:127.0.0.1:7317 <user>@<host>
 
 then `http://127.0.0.1:7317`. Ctrl-C in the SSH window stops the viewer.
 
-To find a Story's sessions, search by the Story key in the session title. Other views:
+To find a Story's sessions, search by the Story key in the session title. `agentplay` is not on
+the PATH: on the agent machine, replace the leading `agentplay` in the `list`, `stats` and
+`export` commands below with `AGENTPLAY_NO_NETWORK=1 uvx agentplay@0.2.6`, the same pinned form
+`view.sh` uses. Other views:
 
 ```bash
 agentplay list --agents codex --since 1d --sort errors --limit 20
