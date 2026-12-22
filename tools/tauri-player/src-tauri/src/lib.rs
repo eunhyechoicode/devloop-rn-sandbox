@@ -1,8 +1,11 @@
 // The player's Rust side: it opens one .youstory file at start and answers the page's requests to
 // the app-internal address from it. One window, no plugins and no commands for the page.
+mod digits;
 mod format;
 mod protocol;
 mod story_file;
+#[cfg(test)]
+mod test_support;
 
 use story_file::StoryFile;
 
