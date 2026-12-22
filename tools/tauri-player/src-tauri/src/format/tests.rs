@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use super::*;
-use crate::test_support::{PIECES, index_of, open, pack, pack_with, sample_file, sample_manifest};
+use crate::test_helpers::{PIECES, index_of, open, pack, pack_with, sample_file, sample_manifest};
 
 // The sample file with one thing changed and every byte after it still in its place.
 fn sample_file_with(old: &str, new: &str) -> String {

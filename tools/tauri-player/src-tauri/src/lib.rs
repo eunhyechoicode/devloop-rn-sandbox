@@ -5,7 +5,7 @@ mod format;
 mod protocol;
 mod story_file;
 #[cfg(test)]
-mod test_support;
+mod test_helpers;
 
 use story_file::StoryFile;
 

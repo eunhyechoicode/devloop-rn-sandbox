@@ -153,7 +153,7 @@ mod tests {
     use tauri::http::HeaderName;
 
     use super::*;
-    use crate::test_support::{SamplePiece, open_file_of};
+    use crate::test_helpers::{SamplePiece, open_file_of};
 
     const MIB: usize = 1_048_576;
     const LARGE_SIZE: usize = MIB + 1000;
