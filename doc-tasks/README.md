@@ -26,4 +26,4 @@ report, and what the reviews found.
 | [DEV-63](DEV-63-agentplay-view-script/README.md) | agentplay: start the session viewer on demand with a pinned version, localhost only, and document the tunnel | 2 | [#22](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/22) |
 | [DEV-64](DEV-64-understand-anything-laptop-only/README.md) | Understand-Anything: ignore .ua/ and document the laptop-only, on-demand setup | 2 | [#21](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/21) |
 | [DEV-66](DEV-66-langfuse-mcp-clients/README.md) | Connect the Langfuse MCP server to Claude Code and Codex, read only | 2 | [#20](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/20) |
-| [DEV-77](DEV-77-sample-youstory/README.md) | Tauri player test 1/4: generate a small sample.youstory file | 2 | [#23](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/23) |
+| [DEV-77](DEV-77-sample-youstory/README.md) | Tauri player test 1/4: generate a small sample.youstory file | 4 | [#23](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/23) |
