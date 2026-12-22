@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { Buffer } from 'node:buffer';
-import { buildSamplePieces, packYoustory } from './make-sample.mjs';
+import { SAMPLE_TITLE_EN, buildSamplePieces, packYoustory } from './make-sample.mjs';
 
 const HEADER_SIZE = 4096;
 const SPACE = 0x20;
@@ -166,7 +166,19 @@ test('each timeline shows its clip and one line; only s001 has the choice at 3.0
   }
 });
 
-test('the text track is a flat map with a string for every line and choice ID', () => {
+const SAMPLE_TEXTS = {
+  's001.l1': 'Which way?',
+  's002.l1': 'You took the forest path.',
+  's003.l1': 'You took the river path.',
+  's001.c1': 'Forest path',
+  's001.c2': 'River path',
+};
+
+test('the sample title is "Sample story"', () => {
+  assert.equal(SAMPLE_TITLE_EN, 'Sample story');
+});
+
+test('the text track is a flat map with the English string for every line and choice ID', () => {
   const texts = readSampleJson('tracks/en/text.json');
   const lineIds = SCENE_IDS.map(
     (sceneId) => readSampleJson(`timeline/${sceneId}.json`).lines[0].id,
@@ -176,7 +188,7 @@ test('the text track is a flat map with a string for every line and choice ID', 
     .filter((next) => next.choice)
     .map((next) => next.choice);
   assert.deepEqual(Object.keys(texts).sort(), [...lineIds, ...choiceIds].sort());
-  for (const text of Object.values(texts)) assert.ok(typeof text === 'string' && text.length > 0);
+  assert.deepEqual(texts, SAMPLE_TEXTS);
 });
 
 test('packed, every sample clip reads back through the index byte for byte', () => {
