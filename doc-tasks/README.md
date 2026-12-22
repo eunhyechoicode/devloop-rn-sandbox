@@ -32,3 +32,4 @@ report, and what the reviews found.
 | [DEV-80](DEV-80-play-scenes-subtitles-choice/README.md) | Tauri player test 4/4: play the scenes with subtitles and a choice | 4 | [#27](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/27) |
 | [DEV-90](DEV-90-open-sample-register-scheme/README.md) | Tauri player test 3b/4: open the sample file at start and register the app-internal address | 2 | [#26](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/26) |
 | [DEV-97](DEV-97-pin-rust-version/README.md) | Pin the project's Rust version to 1.100.1 in .tool-versions | 1 | [#28](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/28) |
+| [DEV-99](DEV-99-split-format-rs/README.md) | Tauri player refactoring 1/2: split format.rs into one file per role | 1 | [#29](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/29) |
