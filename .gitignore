@@ -48,3 +48,7 @@ infra/langfuse/lf-local.partial/
 .env
 infra/langfuse/.env.tmp
 tools/langfuse-test/outputs/
+
+# Understand-Anything (local)
+# The Understand-Anything plugin's graph folder, written on a person's laptop.
+.ua/

@@ -1,10 +1,10 @@
 # Task records
 
 One folder per Jira Story, added by the Story's own pull request. Each folder has the Story
-page (`README.md`) and one page per sub-task: what changed, every review round with its full
+page (`README.md`) and one page per Task or Bug: what changed, every review round with its full
 report, and what the reviews found.
 
-| Story | Summary | Sub-tasks | Pull request |
+| Story | Summary | Work items | Pull request |
 |---|---|---|---|
 | [DEV-1](DEV-1-add-local-langfuse-and-a-gemini-tracing-harness/README.md) | Add local Langfuse and a Gemini tracing test harness (PR #1 review) | 2 | [#1](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/1) |
 | [DEV-4](DEV-4-claude-plugins/README.md) | Enable pstack and egm plugins in the project's .claude/settings.json | 2 | [#3](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/3) |
@@ -23,4 +23,5 @@ report, and what the reviews found.
 | [DEV-56](DEV-56-pin-python-version/README.md) | Pin the project's Python version to 3.14.3 in .tool-versions | 1 | [#17](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/17) |
 | [DEV-58](DEV-58-score-run-trace/README.md) | score-run A: score single traces (--trace) and the scene text from gemini-text | 3 | [#18](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/18) |
 | [DEV-59](DEV-59-video-scores/README.md) | Score the video workflow in the same run: prompt rule, file check and a paid model judge | 3 | [#19](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/19) |
+| [DEV-64](DEV-64-understand-anything-laptop-only/README.md) | Understand-Anything: ignore .ua/ and document the laptop-only, on-demand setup | 2 | [#21](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/21) |
 | [DEV-66](DEV-66-langfuse-mcp-clients/README.md) | Connect the Langfuse MCP server to Claude Code and Codex, read only | 2 | [#20](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/20) |
