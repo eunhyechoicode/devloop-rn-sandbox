@@ -12,6 +12,5 @@ tauri-build = "2.8.1"
 
 [dependencies]
 tauri = "2.13.1"
-# Not used yet: the next parts read JSON with them.
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
