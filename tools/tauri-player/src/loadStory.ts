@@ -72,13 +72,26 @@ const fetchText = async (
   return answer.text;
 };
 
+const requireSceneFields = (scenes: StoryScene[], entry: string) => {
+  required(scenes[0], entry, 'scenes');
+  scenes.forEach((scene, position) => {
+    required(scene.id, entry, `scenes[${position}].id`);
+    required(scene.timeline, entry, `scenes[${position}].timeline`);
+  });
+};
+
+const videosIn = (timeline: Timeline, name: string): string[] =>
+  required(timeline.visual, name, 'visual').map((visual, position) =>
+    required(visual.video, name, `visual[${position}].video`),
+  );
+
 const videoAddressesIn = (
   blobs: Manifest['blobs'],
   scenes: StoryScene[],
   timelines: Timeline[],
 ): Record<string, string> => {
   const videos = timelines.flatMap((timeline, position) =>
-    required(timeline.visual, scenes[position].timeline, 'visual').map((visual) => visual.video),
+    videosIn(timeline, scenes[position].timeline),
   );
   return Object.fromEntries(videos.map((video) => [video, addressIn(blobs, video)]));
 };
@@ -99,7 +112,7 @@ export const loadStory = async (
 
   const [story, texts] = await Promise.all([loadPiece(entry), loadPiece(TEXT_TRACK_NAME)]);
   const scenes: StoryScene[] = story.scenes ?? [];
-  required(scenes[0], entry, 'scenes');
+  requireSceneFields(scenes, entry);
   const timelines: Timeline[] = await Promise.all(scenes.map((scene) => loadPiece(scene.timeline)));
   return {
     title,

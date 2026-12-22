@@ -101,6 +101,10 @@ test('a rejected fetch gives the piece and its message', async () => {
   );
 });
 
+const secondSceneWithout = (field: 'id' | 'timeline') => ({
+  scenes: [SCENES[0], { ...SCENES[1], [field]: undefined }],
+});
+
 test('a field that is needed but absent is named', async () => {
   for (const [address, value, message] of [
     [MANIFEST_ADDRESS, { ...MANIFEST, title: undefined }, 'manifest.json: it has no title.en'],
@@ -108,7 +112,18 @@ test('a field that is needed but absent is named', async () => {
     [MANIFEST_ADDRESS, { ...MANIFEST, blobs: undefined }, 'manifest.json: it has no blobs'],
     ['youstory://localhost/b/a0', {}, 'story.json: it has no scenes'],
     ['youstory://localhost/b/a0', { scenes: [] }, 'story.json: it has no scenes'],
+    ['youstory://localhost/b/a0', secondSceneWithout('id'), 'story.json: it has no scenes[1].id'],
+    [
+      'youstory://localhost/b/a0',
+      secondSceneWithout('timeline'),
+      'story.json: it has no scenes[1].timeline',
+    ],
     ['youstory://localhost/b/d3', {}, 'timeline/s002.json: it has no visual'],
+    [
+      'youstory://localhost/b/d3',
+      { visual: [TIMELINE_2.visual[0], { from: 0, to: 6 }] },
+      'timeline/s002.json: it has no visual[1].video',
+    ],
   ] as const) {
     await assertFails({ [address]: json(value) }, `Cannot use ${message}`);
   }
