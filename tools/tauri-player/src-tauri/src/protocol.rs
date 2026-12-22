@@ -7,7 +7,8 @@ use std::os::unix::fs::FileExt;
 use tauri::http::response::Builder;
 use tauri::http::{HeaderValue, Method, Request, Response, StatusCode, header};
 
-use crate::format::{ByteRange, Piece, Youstory, is_digits};
+use crate::digits::is_digits;
+use crate::format::{ByteRange, Piece, Youstory};
 
 const MANIFEST_PATH: &str = "/m/current";
 const PIECE_PATH_START: &str = "/b/";
@@ -152,7 +153,7 @@ mod tests {
     use tauri::http::HeaderName;
 
     use super::*;
-    use crate::format::tests::{SamplePiece, open_file_of};
+    use crate::test_helpers::{SamplePiece, open_file_of};
 
     const MIB: usize = 1_048_576;
     const LARGE_SIZE: usize = MIB + 1000;

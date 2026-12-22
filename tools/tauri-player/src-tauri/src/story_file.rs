@@ -50,7 +50,7 @@ mod tests {
     use tauri::http::header;
 
     use super::*;
-    use crate::format::tests::{sample_file, with_file};
+    use crate::test_helpers::{sample_file, with_file};
 
     fn get(story_file: &StoryFile, path: &str) -> Response<Vec<u8>> {
         let request = Request::builder().uri(format!("youstory://localhost{path}"));
