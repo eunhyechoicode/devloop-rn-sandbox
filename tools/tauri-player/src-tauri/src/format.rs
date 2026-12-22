@@ -474,9 +474,9 @@ mod tests {
                 "index +00000004096 ",
             ),
             (
-                "index 000000004096 ",
-                "index 00000004096  ",
-                "index 00000004096  ",
+                "index 000000004096 0",
+                "index 00000004096 00",
+                "index 00000004096 00",
             ),
         ] {
             let error = open(sample_file_with(old, new)).unwrap_err();
