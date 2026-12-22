@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "The main window; it grants the page no permissions.",
+  "windows": ["main"],
+  "permissions": []
+}
