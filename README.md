@@ -60,3 +60,39 @@ Caution: skills and agents run with the session's tools, so read a skill before 
 The manually invoked pstack skill `make-bot-ui` suggests a privileged install from a remote
 script, which the pin does not cover, and the egm bootstrap agent asks for shell and file-write
 tools.
+
+## Understand-Anything (laptop only)
+
+Understand-Anything is a Claude Code plugin (tree-sitter plus an LLM) that builds a knowledge
+graph of this repository and a dashboard to browse it. It is not one of the plugins above: it is
+not enabled in `.claude/settings.json`, and a person installs it on their own laptop and runs it
+on demand.
+
+Do not install it on the machine where the agents run. Once installed, its hooks attach to every
+Claude Code session of that account: an update and staleness check at session start, and an
+instruction to refresh the graph after each commit. On the agent machine that would reach every
+agent session.
+
+It needs Claude Code, Node 22+, pnpm 10+ and a clone of this repository on the laptop. Install it
+from the official repository only:
+
+```bash
+/plugin marketplace add KnowifyLab/Understand-Anything
+/plugin install understand-anything
+```
+
+Set `UA_NO_UPDATE_CHECK=1` in the laptop's environment. To use it:
+
+1. `git pull` in the clone, so the graph describes the current code.
+2. `/understand --language ko` builds the graph. It is written to `.ua/` in the clone, which git
+   ignores.
+3. `/understand-dashboard` opens the dashboard.
+4. `/understand-diff` for a Story's pull request.
+5. `/understand-explain`, `/understand-chat`, `/understand-onboard` and `/understand-domain` as
+   needed.
+
+Never use `--auto-update`, and never run `/understand-publish`: it uploads the graph.
+
+Caution: the first analysis is expensive. If the laptop uses the same Claude account as the
+agents, run it when the loop is idle. The layers and descriptions in the graph are LLM output, so
+a person checks them before relying on them.
