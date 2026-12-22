@@ -16,12 +16,15 @@ usage() {
   exit 2
 }
 since=7d
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --since) [ $# -ge 2 ] || usage; since=$2; shift 2 ;;
-    *) usage ;;
-  esac
-done
+if [ $# -eq 2 ] && [ "$1" = --since ]; then
+  since=$2
+elif [ $# -ne 0 ]; then
+  usage
+fi
+# An empty value, or an option in its place, is a --since without a value.
+case "$since" in
+  '' | -*) usage ;;
+esac
 
 # A connect probe with bash's own /dev/tcp: it succeeds only while something listens.
 if (: <"/dev/tcp/127.0.0.1/$VIEWER_PORT") 2>/dev/null; then

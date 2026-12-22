@@ -72,7 +72,15 @@ test('without arguments it starts the pinned agentplay with --since 7d', () => {
   expect(run.status).toBe(0);
 });
 
-test.each([[['--since']], [['--port', '8000']], [['--since', '1d', 'extra']], [['1d']]])(
+test.each([
+  [['--since']],
+  [['--since', '']],
+  [['--since', '--port']],
+  [['--since', '1d', '--since', '2d']],
+  [['--since', '1d', 'extra']],
+  [['--port', '8000']],
+  [['1d']],
+])(
   '%j prints the usage and exits non-zero without calling uvx',
   (args) => {
     const { run, uvxCall } = runViewScript(args);
