@@ -52,3 +52,10 @@ tools/langfuse-test/outputs/
 # Understand-Anything (local)
 # The Understand-Anything plugin's graph folder, written on a person's laptop.
 .ua/
+
+# Tauri player (local)
+# The sample output of tools/tauri-player/scripts/make-sample.mjs (the three clips and
+# sample.youstory), and the player's build output: target folders and .app bundles.
+tools/tauri-player/sample/
+tools/tauri-player/**/target/
+tools/tauri-player/**/*.app/

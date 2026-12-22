@@ -8,6 +8,7 @@ Expo app used as the target repository for [cao-devloop-kit](https://github.com/
 - `tools/langfuse-test/`: TypeScript scripts that send traces, prompts, datasets and scores to a local Langfuse (see its README);
 - `infra/langfuse/`: scripts that install and start that local Langfuse with Docker Compose;
 - `tools/agentplay/`: `view.sh`, which starts the agentplay session viewer on demand;
+- `tools/tauri-player/`: `scripts/make-sample.mjs`, which writes a small sample `.youstory` file;
 - `doc-tasks/`: one folder of task records per finished Story.
 - `.tool-versions`: pins the project's Python version (3.14.3).
 
@@ -15,6 +16,7 @@ Expo app used as the target repository for [cao-devloop-kit](https://github.com/
 
 ```bash
 npm ci && npm test && npm run typecheck && npm run build                  # root app
+node --test tools/tauri-player/scripts/                                    # .youstory packing
 cd tools/langfuse-test && npm ci && npm run lint && npm run typecheck && npm test   # the tool
 ```
 
@@ -141,3 +143,20 @@ To share one session, use `agentplay export` with `--path-mode dirs_only --no-ti
 Caution: the viewer is not live. Its cost is a list-price estimate, not a bill. Sessions over 20k
 events are cut. agentplay keeps its own data in `~/.agentplay`, which holds repository names,
 paths and the start of prompts.
+
+## Sample story (`tools/tauri-player/`)
+
+`tools/tauri-player/scripts/make-sample.mjs` writes a small sample story as one `.youstory` file.
+It makes three 5-second clips with ffmpeg (a solid colour and a tone each, H.264 + AAC), adds the
+story, a timeline per scene and the English text track, and packs them into one file. The story
+has a start scene with a choice between two endings.
+
+It needs Node and `ffmpeg` on the PATH; it has no npm dependencies. From the repository root:
+
+```bash
+node tools/tauri-player/scripts/make-sample.mjs
+```
+
+It writes the three clips and `sample.youstory` to `tools/tauri-player/sample/`, next to the
+script folder, whatever the current directory is. That folder is ignored by git, so nothing it
+writes is committed. If ffmpeg is missing or fails, the script prints one line and exits non-zero.
