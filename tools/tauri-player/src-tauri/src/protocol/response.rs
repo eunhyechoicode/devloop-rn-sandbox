@@ -8,8 +8,6 @@ use tauri::http::{Response, StatusCode, header};
 use crate::format::ByteRange;
 
 pub(super) const RANGE_UNIT: &str = "bytes";
-// Only this app's own page can reach the address, so its origin does not have to be named.
-const ANY_ORIGIN: &str = "*";
 
 const VIDEO_TYPE: &str = "video/mp4";
 pub(super) const JSON_TYPE: &str = "application/json";
@@ -47,14 +45,13 @@ pub(super) fn send_part(file: &File, part: ByteRange, head: Builder) -> Response
     }
 }
 
-pub fn failure(status: StatusCode, text: &str) -> Response<Vec<u8>> {
+pub(super) fn failure(status: StatusCode, text: &str) -> Response<Vec<u8>> {
     finish(start(status, ERROR_TYPE), text.into())
 }
 
 pub(super) fn start(status: StatusCode, content_type: &str) -> Builder {
     Response::builder()
         .status(status)
-        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, ANY_ORIGIN)
         .header(header::CONTENT_TYPE, content_type)
 }
 

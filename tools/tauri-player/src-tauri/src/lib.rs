@@ -7,16 +7,16 @@ mod story_file;
 #[cfg(test)]
 mod test_helpers;
 
-use story_file::StoryFile;
-
 // The page asks for youstory://localhost/m/current and youstory://localhost/b/<sha256>.
 const SCHEME: &str = "youstory";
 
 pub fn run() {
-    let story_file = StoryFile::open_chosen();
+    let app = protocol::app(story_file::open_chosen());
     tauri::Builder::default()
         // The synchronous registration: whoever receives a request also answers it (protocol/).
-        .register_uri_scheme_protocol(SCHEME, move |_context, request| story_file.answer(request))
+        .register_uri_scheme_protocol(SCHEME, move |_context, request| {
+            protocol::answer(&app, request)
+        })
         .run(tauri::generate_context!())
         .expect("error while running the Tauri application");
 }

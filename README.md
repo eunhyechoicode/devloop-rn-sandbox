@@ -222,13 +222,23 @@ The page asks for two addresses. They exist only inside the app, without a netwo
   most 1 MiB, so a larger piece needs an HTTP `Range`.
 
 A request goes from the page to the web view, which hands it to the app's handler for the scheme
-(`src-tauri/src/lib.rs`). The handler refuses every method but GET and gives the rest to an axum
-router (`src-tauri/src/protocol/`), which picks the function that reads the manifest or the piece.
-The router is built once at start and called directly, without axum's server, and the answer is made
-on the thread that received the request.
+(`src-tauri/src/lib.rs`). The handler calls an axum router (`src-tauri/src/protocol/`), which picks
+the function that answers. Around the router is a stack of middleware, which writes one line for
+each request to stderr (debug builds only), lets the page read every answer
+(`Access-Control-Allow-Origin`) and refuses every method but GET. All of it is built once at start
+and called directly, without axum's server, and the answer is made on the thread that received the
+request.
 
-A file that is missing or broken does not stop the app: every request is then answered with status
-500 and the reason as text.
+The router also has an API with versions, so far with one address: `youstory://localhost/v1/app`
+gives the app's name and version as JSON. New code goes into `src-tauri/src/protocol/`:
+
+- a new API function: a file in `v1/`, named in `v1/mod.rs`, with its path written without `/v1`;
+- a new version: a folder like `v1/`, nested next to it in `mod.rs` and named in
+  `middleware/only_get.rs`;
+- a new middleware: a file in `middleware/`, placed in the stack in `mod.rs`.
+
+A file that is missing or broken does not stop the app: `/v1/app` still answers, and every other
+address is then answered with status 500 and the reason as text.
 
 The content security policy is still unset (`"csp": null` in `src-tauri/tauri.conf.json`). When one
 is set, it has to allow the `youstory:` scheme for fetch (`connect-src`) and for media
