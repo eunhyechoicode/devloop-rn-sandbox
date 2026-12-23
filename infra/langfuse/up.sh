@@ -25,25 +25,10 @@ shift
 PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin
 export PATH
 
-# Home folder from the account record of the account running this script, never from $HOME.
-account_home() {
-  local home_dir=""
-  if [ -x /usr/bin/dscl ]; then
-    home_dir=$(/usr/bin/dscl . -read "/Users/$1" NFSHomeDirectory | /usr/bin/sed -n 's/^NFSHomeDirectory: //p')
-  else
-    home_dir=$(/usr/bin/getent passwd "$1" | /usr/bin/cut -d: -f6)
-  fi
-  if [ -z "$home_dir" ] || [ ! -d "$home_dir" ]; then
-    echo "ERROR: no home folder for account $1 in the account record" >&2
-    exit 1
-  fi
-  printf '%s\n' "$home_dir"
-}
-LF_USER=$(/usr/bin/id -un)
-HOME=$(account_home "$LF_USER")
-USER=$LF_USER
-LOGNAME=$LF_USER
-export HOME USER LOGNAME
+# HOME, USER and LOGNAME of the account running this script. The file lies next to this script and
+# needs the same protection; without it the script stops here.
+# shellcheck source=infra/langfuse/account-env.sh
+. "$(dirname "$0")/account-env.sh"
 
 usage() {
   echo "Usage: $0 [--dir DIR] [--version X.Y.Z]" >&2
@@ -67,6 +52,9 @@ if [ -n "$VERSION" ] && ! [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   exit 2
 fi
 DEFAULT_VERSION=4.98.0
+
+# The port check lies next to this script. Its full path, because the folder changes below.
+CHECK_PORTS=$(cd "$(dirname "$0")" && pwd)/check-ports.sh
 
 # Callers such as "sudo -u docker-user" may start us in a folder we cannot read.
 cd "$HOME"
@@ -168,44 +156,10 @@ grep -q '127.0.0.1:3000:3000' compose.local.yml
 grep -q '127.0.0.1:9090:9000' compose.local.yml
 
 # Every published port must end up on 127.0.0.1. The rendered config holds the secrets from
-# .env, so it is kept in a variable and only port numbers and addresses are ever printed.
-# port_bindings reads `docker compose config` and prints "<published> <host_ip>" for each
-# entry of every `ports:` list ("*" when no host_ip is set, i.e. all interfaces).
-port_bindings() {
-  awk '
-    function flush() {
-      if (item) print (pub == "" ? "?" : pub) " " (hip == "" ? "*" : hip)
-      item = 0; pub = ""; hip = ""
-    }
-    {
-      match($0, /^ */); ind = RLENGTH; line = substr($0, ind + 1)
-      if (inports && line != "" && ind <= pind) { flush(); inports = 0 }
-      if (!inports) {
-        if (line == "ports:") { inports = 1; pind = ind; dash = -1 }
-        next
-      }
-      if (line ~ /^- / && (dash < 0 || ind == dash)) { flush(); dash = ind; item = 1; line = substr(line, 3) }
-      if (line ~ /^host_ip: /) { hip = substr(line, 10); gsub(/"/, "", hip) }
-      if (line ~ /^published: /) { pub = substr(line, 12); gsub(/"/, "", pub) }
-    }
-    END { flush() }
-  '
-}
-config=$("${COMPOSE[@]}" config)
-bindings=$(printf '%s\n' "$config" | port_bindings)
-unset config
-if [ -z "$bindings" ]; then
-  echo "ERROR: docker compose config shows no published ports; expected web on 127.0.0.1:3000" >&2
-  exit 1
-fi
-published=$(printf '%s\n' "$bindings" | wc -l | tr -d ' ')
-not_local=$(printf '%s\n' "$bindings" | grep -v ' 127\.0\.0\.1$' || true)
-if [ -n "$not_local" ]; then
-  echo "ERROR: these published ports are not bound to 127.0.0.1 (published host_ip):" >&2
-  printf '%s\n' "$not_local" >&2
-  exit 1
-fi
-echo "All $published published ports are bound to 127.0.0.1"
+# .env, so it goes straight into the check, and Compose's own errors are dropped: they can quote
+# a value from .env. When Compose, jq or the check fails, the pipeline fails (pipefail) and the
+# script stops here (set -e): nothing is started.
+"${COMPOSE[@]}" config --format json 2>/dev/null | /bin/bash "$CHECK_PORTS"
 
 "${COMPOSE[@]}" up -d
 
