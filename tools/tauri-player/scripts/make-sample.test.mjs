@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { Buffer } from 'node:buffer';
-import { SAMPLE_TITLE_EN, buildSamplePieces, packYoustory } from './make-sample.mjs';
+import { SAMPLE_TITLE_EN, buildSamplePieces } from './make-sample.mjs';
+import { packYoustory } from './youstory.mjs';
 
 const HEADER_SIZE = 4096;
 const SPACE = 0x20;
