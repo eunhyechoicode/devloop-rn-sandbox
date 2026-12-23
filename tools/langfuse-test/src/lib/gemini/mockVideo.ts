@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Decide } from "../judge/videoJudge.js";
+import type { Decide } from "../judge/decideJudgment.js";
 import type { StepResult } from "../observe/StepResult.js";
 import type { RequestedVideo } from "../video/checkVideoFile.js";
 import type { Video } from "./geminiVideo.js";

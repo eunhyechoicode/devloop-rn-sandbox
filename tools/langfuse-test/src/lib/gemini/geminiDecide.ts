@@ -1,4 +1,4 @@
-import type { Decide } from "../judge/videoJudge.js";
+import type { Decide } from "../judge/decideJudgment.js";
 import { gemini } from "./gemini.js";
 
 /** One judge call may take this long (an inline 5-second video); after that it fails, and is not retried. */
