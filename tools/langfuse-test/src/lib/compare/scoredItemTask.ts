@@ -1,6 +1,7 @@
 import type { LangfuseClient } from "@langfuse/client";
 import { updateActiveObservation, type LangfuseGenerationAttributes } from "@langfuse/tracing";
 import { runStep } from "../observe/generation.js";
+import { GenerationName } from "../observe/GenerationName.js";
 import type { StepResult } from "../observe/StepResult.js";
 import { scoreOutcome, ScoreStepResult } from "../scores/scoreStep.js";
 import type { ItemConstraints } from "../scores/sessionGenerations.js";
@@ -37,7 +38,7 @@ export async function scoredItemTask(
 ): Promise<string> {
   markItemSpan({ dataset_item_id: run.itemId, experiment_run_name: run.runName });
   sink.attemptedScenes.push(run.scene);
-  const outcome = await runStep("draft-gemini", run.attrs, callModel);
+  const outcome = await runStep(GenerationName.DraftGemini, run.attrs, callModel);
   const { itemId, constraints } = run;
   if (!constraints) console.error(`score step failed for ${itemId}: no constraints for this item. Retry: ${run.retry}`);
   const result = constraints ? await scoreOutcome(api, outcome, { itemId, constraints }, run.configId, run.retry) : ScoreStepResult.Failed;

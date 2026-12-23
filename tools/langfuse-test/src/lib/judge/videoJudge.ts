@@ -3,6 +3,7 @@ import type { LangfuseClient } from "@langfuse/client";
 import type { Decisions } from "@google/genai";
 import { geminiUsage } from "../gemini/geminiUsage.js";
 import { runStep } from "../observe/generation.js";
+import { GenerationName } from "../observe/GenerationName.js";
 import type { GenerationRef } from "../observe/GenerationRef.js";
 import type { StepResult } from "../observe/StepResult.js";
 import { ConfigDataType } from "../scoreConfigs/ScoreConfigDefinition.js";
@@ -10,7 +11,6 @@ import { ScoreName } from "../scores/ScoreName.js";
 import { sendScore } from "../scores/writeScore.js";
 
 export const JUDGE_MODEL = "gemini-decision-2";
-export const JUDGE_STEP = "judge-video";
 /** Gemini takes inline media up to a 20 MB request; the video goes as base64, so its encoded size counts. */
 const BYTES_PER_MB = 1_000_000;
 const INLINE_REQUEST_MAX_MB = 20;
@@ -110,7 +110,7 @@ export async function judgeVideo(run: JudgeRun): Promise<boolean> {
   const base64 = readBase64(run.videoPath);
   if (base64 instanceof Error) return failed(`video not read: ${base64.message}`);
   if (base64.length > INLINE_REQUEST_MAX_BYTES) return failed(`the video is ${base64.length} bytes as base64, over the inline limit of ${INLINE_REQUEST_MAX_BYTES}`);
-  const outcome = await runStep(JUDGE_STEP, { model: JUDGE_MODEL, input: run.scene }, () => decideJudgment(run.decide, run.scene, base64));
+  const outcome = await runStep(GenerationName.JudgeVideo, { model: JUDGE_MODEL, input: run.scene }, () => decideJudgment(run.decide, run.scene, base64));
   if (!outcome.ok) return failed(outcome.error instanceof Error ? outcome.error.message : String(outcome.error));
   try {
     const comment = judgeComment(outcome.value);

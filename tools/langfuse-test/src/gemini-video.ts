@@ -13,6 +13,7 @@ import { findScoreConfigId } from "./lib/scoreConfigs/findScoreConfigId.js";
 import { ConfigDataType } from "./lib/scoreConfigs/ScoreConfigDefinition.js";
 import { langfuse } from "./lib/langfuse/langfuse.js";
 import { runStep, stepValue } from "./lib/observe/generation.js";
+import { GenerationName } from "./lib/observe/GenerationName.js";
 import { runScript } from "./lib/observe/runScript.js";
 import type { StepResult } from "./lib/observe/StepResult.js";
 import { trace } from "./lib/observe/trace.js";
@@ -84,7 +85,7 @@ async function videoRun(run: VideoRun, traceId: string) {
   recordFileCheck(check);
   const judge = { decide: run.models.decide, api: langfuse.api, configId: run.judgeConfigId, scene: SCENE, videoPath: file.path, render: rendered.generation };
   const judged = await judgeVideo({ ...judge, hasVideoStream: check.measured?.hasVideo !== false }); // a failed judge is printed, never thrown
-  console.log(`waiting for a hand score: ${ScoreName.HumanQuality} on render-video ${rendered.generation.observationId} in trace ${traceId}`);
+  console.log(`waiting for a hand score: ${ScoreName.HumanQuality} on ${GenerationName.RenderVideo} ${rendered.generation.observationId} in trace ${traceId}`);
   if (scoreFailed || !metadataSaved || !check.passed || !judged) process.exitCode = 1;
   return { path: file.path, bytes: file.bytes, sha256: file.sha256 };
 }
@@ -93,7 +94,7 @@ async function videoRun(run: VideoRun, traceId: string) {
 async function writeVideoPrompt({ models, scoring }: VideoRun) {
   const writer = await getPrompt("video-prompt-writer", { scene: SCENE });
   const attrs = { model: TEXT_MODEL, input: writer.text, prompt: writer.template, metadata: { label: writer.label } };
-  const outcome = await runStep("write-video-prompt", attrs, () => models.text(TEXT_MODEL, writer.text));
+  const outcome = await runStep(GenerationName.WriteVideoPrompt, attrs, () => models.text(TEXT_MODEL, writer.text));
   // Scored first, also a failed call (false, no output). A false score still renders.
   const scoreFailed = (await scoreTraceOutcome(langfuse.api, outcome, scoring)) === ScoreStepResult.Failed;
   const videoPrompt = stepValue(outcome); // a failed model call throws its own error here: nothing is rendered
@@ -104,8 +105,8 @@ async function writeVideoPrompt({ models, scoring }: VideoRun) {
 // Dynamic prompt → video model → local file, plus a copy in Langfuse media.
 function renderVideo(models: Models, videoPrompt: string) {
   return runStep(
-    "render-video",
-    { model: VIDEO_MODEL, input: videoPrompt, metadata: { prompt_source: "dynamic:write-video-prompt" } },
+    GenerationName.RenderVideo,
+    { model: VIDEO_MODEL, input: videoPrompt, metadata: { prompt_source: `dynamic:${GenerationName.WriteVideoPrompt}` } },
     async () => {
       const rendered = await models.video(videoPrompt);
       const file = saveVideo(runId, rendered.value);

@@ -7,6 +7,7 @@ import { TEXT_MODEL } from "./lib/gemini/geminiModels.js";
 import { mockText, type ModelCaller } from "./lib/gemini/mockText.js";
 import { langfuse } from "./lib/langfuse/langfuse.js";
 import { runStep, stepValue } from "./lib/observe/generation.js";
+import { GenerationName } from "./lib/observe/GenerationName.js";
 import { runScript } from "./lib/observe/runScript.js";
 import { trace } from "./lib/observe/trace.js";
 import { getPrompt } from "./lib/prompts/getPrompt.js";
@@ -27,7 +28,7 @@ runScript(async () => {
   await trace("shot-gemini-text", runTraceOptions(SCRIPT, mode, input), async () => {
     const prompt = await getPrompt("shot-direction", { scene: SCENE });
     const attrs = { model: TEXT_MODEL, input: prompt.text, prompt: prompt.template, metadata: { label: prompt.label } };
-    const outcome = await runStep("draft-gemini", attrs, () => callModel(TEXT_MODEL, prompt.text));
+    const outcome = await runStep(GenerationName.DraftGemini, attrs, () => callModel(TEXT_MODEL, prompt.text));
     // Scored first, also a failed call (false, no output); a failed score step keeps the draft and ends with exit 1.
     if ((await scoreTraceOutcome(langfuse.api, outcome, scoring)) === ScoreStepResult.Failed) process.exitCode = 1;
     const draft = stepValue(outcome); // a failed model call throws its own error here, after its score
