@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import { generation, runStep } from "./generation.js";
+import { runStep, stepValue } from "./generation.js";
 
 // No settings file and no network: without a started tracing SDK the observation is a no-op span.
-// gemini-3.8-flash is priced in models/compare-models.yaml; generation() still reads that table.
+// gemini-3.8-flash is priced in models/compare-models.yaml; runStep still reads that table.
 const PRICED = { model: "gemini-3.8-flash", input: "a scene" };
 // The cost tests pass their own price, so they do not depend on the committed table.
 const TEST_PRICE = { inputUsdPer1M: 2, outputUsdPer1M: 10, checked: "2026-01-01" };
@@ -44,11 +44,11 @@ test("runStep: a model with no price gives no cost at all, never 0", async (cont
   assert.equal(outcome.costDetails, undefined);
 });
 
-test("generation: returns the value, and throws the same error with `step` set", async (context) => {
+test("stepValue: returns the value, and throws the same error with `step` set", async (context) => {
   captureLines(context);
-  assert.equal(await generation("ok-step", PRICED, async () => ({ value: "shot", output: "shot" })), "shot");
+  assert.equal(await runStep("ok-step", PRICED, async () => ({ value: "shot", output: "shot" })).then(stepValue), "shot");
   const error = new Error("boom");
-  await assert.rejects(generation("failing-step", PRICED, async () => Promise.reject(error)), (thrown) => {
+  await assert.rejects(runStep("failing-step", PRICED, async () => Promise.reject(error)).then(stepValue), (thrown) => {
     assert.equal(thrown, error);
     assert.equal((thrown as { step?: string }).step, "failing-step");
     return true;

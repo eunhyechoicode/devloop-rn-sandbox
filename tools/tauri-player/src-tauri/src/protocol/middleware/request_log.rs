@@ -4,7 +4,6 @@
 use axum::extract::Request;
 use axum::middleware::Next;
 use axum::response::Response;
-use tauri::http::header;
 use tracing::{debug, trace};
 
 /// What a handler puts into the extensions of an answer about a piece, for its line in the log.
@@ -14,6 +13,10 @@ pub(in crate::protocol) struct LoggedPiece {
     pub(in crate::protocol) address: String,
     pub(in crate::protocol) name: String,
 }
+
+/// The first and the last byte of a part, in the extensions of its answer.
+#[derive(Clone)]
+pub(in crate::protocol) struct SentBytes(pub u64, pub u64);
 
 pub(in crate::protocol) async fn log_request(request: Request, next: Next) -> Response {
     let method = request.method().clone();
@@ -26,20 +29,12 @@ pub(in crate::protocol) async fn log_request(request: Request, next: Next) -> Re
     };
     // The name is text from the file: escaped, a line break in it cannot start a new line.
     let name = name.escape_debug();
-    match sent_bytes(&response) {
-        Some((0, last)) => debug!("{method} {address} {status} {name} bytes 0-{last}"),
-        Some((first, last)) => trace!("{method} {address} {status} {name} bytes {first}-{last}"),
+    match response.extensions().get() {
+        Some(SentBytes(0, last)) => debug!("{method} {address} {status} {name} bytes 0-{last}"),
+        Some(SentBytes(first, last)) => {
+            trace!("{method} {address} {status} {name} bytes {first}-{last}")
+        }
         None => debug!("{method} {address} {status} {name}"),
     }
     response
-}
-
-// The first and the last byte from the Content-Range of a 206, "bytes 0-7/16". The one of a 416,
-// "bytes */16", has none.
-fn sent_bytes(response: &Response) -> Option<(u64, u64)> {
-    let content_range = response.headers().get(header::CONTENT_RANGE)?;
-    let content_range = content_range.to_str().ok()?.strip_prefix("bytes ")?;
-    let (bytes, _size) = content_range.split_once('/')?;
-    let (first, last) = bytes.split_once('-')?;
-    Some((first.parse().ok()?, last.parse().ok()?))
 }
