@@ -1,17 +1,17 @@
 import type { StepResult } from "../observe/StepResult.js";
 import { MILLISECONDS_PER_SECOND } from "../time/millisecondsPerSecond.js";
+import type { RequestedVideo } from "../video/checkVideoFile.js";
 import { VIDEO_MIME } from "../video/videoMime.js";
 import { gemini } from "./gemini.js";
 import { geminiUsage } from "./geminiUsage.js";
 
 export type Video = { base64: string; mime: string };
-type VideoOptions = { resolution: string; duration: string };
 
 /** Render one video with Gemini Omni. The API answers with the whole file as base64. */
 export async function geminiVideo(
   model: string,
   prompt: string,
-  { resolution, duration }: VideoOptions,
+  { resolution, duration }: RequestedVideo,
 ): Promise<StepResult<Video>> {
   const started = Date.now();
   const res = await gemini.interactions.create({

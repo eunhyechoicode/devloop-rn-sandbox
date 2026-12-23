@@ -4,8 +4,9 @@ import type { StepOutcome } from "../observe/generation.js";
 import type { GenerationRef } from "../observe/GenerationRef.js";
 import { generationRule } from "./generationRule.js";
 import { generationVerdict } from "./generationVerdict.js";
+import type { ItemConstraints } from "./itemConstraints.js";
 import { ScoreName } from "./ScoreName.js";
-import type { ItemConstraints, SessionGeneration } from "./sessionGenerations.js";
+import type { SessionGeneration } from "./sessionGenerations.js";
 import { writeScore } from "./writeScore.js";
 
 /** One generation just made in this run, with the scene it should keep. */

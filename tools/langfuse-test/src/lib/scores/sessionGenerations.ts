@@ -1,10 +1,8 @@
 import { GENERATION_TYPE, type Obs } from "../langfuse/Obs.js";
-import type { SceneConstraints } from "../datasets/readDatasetFiles.js";
 import { generationRule } from "./generationRule.js";
+import type { ItemConstraints } from "./itemConstraints.js";
 import type { LengthLimit } from "./lengthLimit.js";
 import { sceneItemId } from "./sceneItemId.js";
-
-export type ItemConstraints = Pick<SceneConstraints, "colour" | "action">;
 
 /** A generation with what scoring it needs. */
 export type SessionGeneration = {

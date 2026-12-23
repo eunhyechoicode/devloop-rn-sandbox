@@ -4,7 +4,7 @@ import { runStep } from "../observe/generation.js";
 import { GenerationName } from "../observe/GenerationName.js";
 import type { StepResult } from "../observe/StepResult.js";
 import { scoreOutcome, ScoreStepResult } from "../scores/scoreStep.js";
-import type { ItemConstraints } from "../scores/sessionGenerations.js";
+import type { ItemConstraints } from "../scores/itemConstraints.js";
 import { callRow, type CallRow } from "./summaryTable.js";
 
 /** One item of one model's experiment run, as the item task needs it. */

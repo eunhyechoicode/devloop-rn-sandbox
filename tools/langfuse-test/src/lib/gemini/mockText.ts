@@ -1,10 +1,7 @@
-import type { StepResult } from "../observe/StepResult.js";
+import type { ModelCaller } from "./geminiText.js";
 
 const MOCK_INPUT_TOKENS = 120;
 const MOCK_OUTPUT_TOKENS = 80;
-
-/** A text model call: what geminiText does, and what the mock stands in for. */
-export type ModelCaller = (model: string, prompt: string) => Promise<StepResult<string>>;
 
 /** The mock model of compare-models and gemini-text: fixed text, no call, no cost. */
 export const mockText: ModelCaller = async (_model, prompt) => {

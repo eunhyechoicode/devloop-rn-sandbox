@@ -1,7 +1,7 @@
-import type { SceneConstraints } from "../datasets/readDatasetFiles.js";
 import { measureLength, type LengthLimit } from "./lengthLimit.js";
 import { findWordForm } from "./findWordForm.js";
 import { hasWholeWord } from "./hasWholeWord.js";
+import type { ItemConstraints } from "./itemConstraints.js";
 
 
 export enum Verdict {
@@ -16,7 +16,7 @@ export type ConstraintCheck = { verdict: Verdict; rules: RuleResult[] };
  * Whether a generated text keeps its dataset item's colour and action and stays within its length
  * limit, with one short reason per rule. The action word matches its regular verb forms. `camera_moves` is not checked.
  */
-export function keepsConstraints(output: string, constraints: Pick<SceneConstraints, "colour" | "action">, limit: LengthLimit): ConstraintCheck {
+export function keepsConstraints(output: string, constraints: ItemConstraints, limit: LengthLimit): ConstraintCheck {
   const colour = constraints.colour.trim();
   const actionWord = constraints.action.trim().split(/\s+/)[0] ?? "";
   const length = measureLength(output, limit.unit);

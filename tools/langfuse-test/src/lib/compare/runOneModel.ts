@@ -1,5 +1,5 @@
 import { propagateAttributes } from "@langfuse/tracing";
-import type { ModelCaller } from "../gemini/mockText.js";
+import type { ModelCaller } from "../gemini/geminiText.js";
 import { langfuse } from "../langfuse/langfuse.js";
 import { ScoreFlag, scoreRetryCommand } from "../scores/parseScoreArgs.js";
 import { compileFor, LABEL, PROMPT } from "./comparePrompt.js";
