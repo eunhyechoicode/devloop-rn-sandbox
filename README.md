@@ -218,6 +218,12 @@ The page asks for two addresses. They exist only inside the app, without a netwo
 - `youstory://localhost/b/<sha256>`: one piece, by its SHA-256 in the manifest. One answer holds at
   most 1 MiB, so a larger piece needs an HTTP `Range`.
 
+A request goes from the page to the web view, which hands it to the app's handler for the scheme
+(`src-tauri/src/lib.rs`). The handler refuses every method but GET and gives the rest to an axum
+router (`src-tauri/src/protocol/`), which picks the function that reads the manifest or the piece.
+The router is built once at start and called directly, without axum's server, and the answer is made
+on the thread that received the request.
+
 A file that is missing or broken does not stop the app: every request is then answered with status
 500 and the reason as text.
 

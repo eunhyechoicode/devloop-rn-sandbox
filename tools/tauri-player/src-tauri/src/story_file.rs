@@ -4,9 +4,10 @@ use std::env;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+use axum::Router;
 use tauri::http::{Request, Response, StatusCode};
 
-use crate::format::{Youstory, open_youstory};
+use crate::format::open_youstory;
 use crate::protocol;
 
 const FILE_VARIABLE: &str = "YOUSTORY_FILE";
@@ -14,8 +15,8 @@ const FILE_VARIABLE: &str = "YOUSTORY_FILE";
 const SAMPLE_FILE: &str = "../sample/sample.youstory";
 
 pub struct StoryFile {
-    /// The open file, or the text that says which file could not be opened and why.
-    opened: Result<Youstory, String>,
+    /// The router over the open file, or the text that says which file could not be opened and why.
+    opened: Result<Router, String>,
 }
 
 impl StoryFile {
@@ -25,14 +26,15 @@ impl StoryFile {
     }
 
     fn open(path: &Path) -> Self {
-        let opened =
-            open_youstory(path).map_err(|error| format!("cannot open {}: {error}", path.display()));
+        let opened = open_youstory(path)
+            .map(protocol::router)
+            .map_err(|error| format!("cannot open {}: {error}", path.display()));
         Self { opened }
     }
 
-    pub fn answer(&self, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
+    pub fn answer(&self, request: Request<Vec<u8>>) -> Response<Vec<u8>> {
         match &self.opened {
-            Ok(story) => protocol::answer(request, story),
+            Ok(router) => protocol::answer(router, request),
             Err(reason) => protocol::failure(StatusCode::INTERNAL_SERVER_ERROR, reason),
         }
     }
@@ -53,8 +55,14 @@ mod tests {
     use crate::test_helpers::{sample_file, with_file};
 
     fn get(story_file: &StoryFile, path: &str) -> Response<Vec<u8>> {
-        let request = Request::builder().uri(format!("youstory://localhost{path}"));
-        story_file.answer(&request.body(Vec::new()).unwrap())
+        send(story_file, "GET", path)
+    }
+
+    fn send(story_file: &StoryFile, method: &str, path: &str) -> Response<Vec<u8>> {
+        let request = Request::builder()
+            .method(method)
+            .uri(format!("youstory://localhost{path}"));
+        story_file.answer(request.body(Vec::new()).unwrap())
     }
 
     fn assert_every_get_fails(story_file: &StoryFile, path: &Path, reason: &str) {
@@ -100,6 +108,20 @@ mod tests {
             (path.to_path_buf(), StoryFile::open(path))
         });
         assert_every_get_fails(&story_file, &path, "the file has 11 bytes");
+    }
+
+    #[test]
+    fn a_missing_file_answers_every_other_method_the_same() {
+        let story_file = StoryFile::open(&with_file("", Path::to_path_buf));
+        let expected = get(&story_file, "/m/current");
+        for method in ["HEAD", "POST", "OPTIONS"] {
+            for address in ["/m/current", "/b/71e1b2", "/"] {
+                let response = send(&story_file, method, address);
+                assert_eq!(response.status(), 500, "{method} {address}");
+                assert_eq!(response.headers(), expected.headers());
+                assert_eq!(response.body(), expected.body());
+            }
+        }
     }
 
     #[test]
