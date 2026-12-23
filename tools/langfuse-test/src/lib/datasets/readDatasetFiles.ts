@@ -1,6 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { parse } from "yaml";
 import { isRecord } from "../json/isRecord.js";
 
@@ -9,7 +8,7 @@ export type SceneConstraints = { colour: string; action: string; camera_moves: n
 export type DatasetItemFile = { id: string; scene: string; constraints: SceneConstraints };
 export type DatasetFile = { name: string; description: string; items: DatasetItemFile[] };
 
-const DATASET_DIR = join(dirname(fileURLToPath(import.meta.url)), "../../../datasets");
+const DATASET_DIR = join(import.meta.dirname, "../../../datasets");
 const NAME = /^[a-z0-9][a-z0-9-]*$/;
 
 /** Read and check every datasets/*.yaml. Git is the source of truth for these datasets. */

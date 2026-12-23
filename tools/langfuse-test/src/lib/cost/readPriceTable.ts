@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { parse } from "yaml";
 import { isRecord } from "../json/isRecord.js";
 
@@ -9,7 +8,7 @@ export type ModelPrice = { inputUsdPer1M: number; outputUsdPer1M: number; checke
 /** `compared` is false only for a model listed for its price alone, such as the video judge. */
 export type ModelEntry = { id: string; role: string; compared: boolean; price?: ModelPrice };
 
-export const PRICE_TABLE = join(dirname(fileURLToPath(import.meta.url)), "../../../models/compare-models.yaml");
+export const PRICE_TABLE = join(import.meta.dirname, "../../../models/compare-models.yaml");
 
 /** Read and check the model list with prices (models/compare-models.yaml by default). */
 export function readPriceTable(path = PRICE_TABLE): ModelEntry[] {

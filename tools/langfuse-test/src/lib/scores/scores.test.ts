@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { countSentences } from "./countSentences.js";
 import { hasWholeWord } from "./hasWholeWord.js";
-import { ConstraintRule, keepsConstraints, Verdict } from "./keepsConstraints.js";
+import { keepsConstraints, Verdict } from "./keepsConstraints.js";
 import { SHOT_TEXT_LIMIT } from "./lengthLimit.js";
 
 const MAX_SENTENCES = SHOT_TEXT_LIMIT.max;
@@ -11,7 +11,11 @@ import { ScoreName } from "./ScoreName.js";
 const constraints = { colour: "red", action: "stops in front of a puddle" };
 const keeping = "Slow dolly in on the RED umbrella. The figure Stops at the puddle's edge.";
 
-const ruleOf = (output: string, rule: ConstraintRule) => keepsConstraints(output, constraints).rules.find((result) => result.rule === rule);
+// The results come in the order of the score comment.
+const resultsOf = (output: string) => {
+  const [colour, action, sentences] = keepsConstraints(output, constraints, SHOT_TEXT_LIMIT).rules;
+  return { colour, action, sentences };
+};
 
 test("score names are the ones Langfuse shows", () => {
   assert.equal(ScoreName.KeepsConstraints, "keeps_constraints");
@@ -34,42 +38,38 @@ test("sentences end at . ! or ?; a trailing part without an end counts", () => {
 });
 
 test("colour rule: passes on the colour word, fails on a missing or partial one", () => {
-  assert.deepEqual(ruleOf(keeping, ConstraintRule.Colour), { rule: ConstraintRule.Colour, passed: true, reason: 'colour "red" found' });
-  assert.deepEqual(ruleOf("A reddish umbrella stops.", ConstraintRule.Colour), {
-    rule: ConstraintRule.Colour,
+  assert.deepEqual(resultsOf(keeping).colour, { passed: true, reason: 'colour "red" found' });
+  assert.deepEqual(resultsOf("A reddish umbrella stops.").colour, {
     passed: false,
     reason: 'colour "red" missing',
   });
 });
 
 test("action rule: only the first word of the action is needed", () => {
-  assert.deepEqual(ruleOf("Red umbrella; she stops.", ConstraintRule.Action), {
-    rule: ConstraintRule.Action,
+  assert.deepEqual(resultsOf("Red umbrella; she stops.").action, {
     passed: true,
     reason: 'action word "stops" found as "stops"',
   });
-  assert.equal(ruleOf("Red umbrella in front of a puddle.", ConstraintRule.Action)?.passed, false);
-  assert.equal(ruleOf("Red umbrella by the backstops.", ConstraintRule.Action)?.reason, 'action word "stops" missing');
+  assert.deepEqual(resultsOf("Red umbrella in front of a puddle.").action, { passed: false, reason: 'action word "stops" missing' });
+  assert.equal(resultsOf("Red umbrella by the backstops.").action.reason, 'action word "stops" missing');
 });
 
 test(`sentence rule: at most ${MAX_SENTENCES} sentences`, () => {
-  assert.deepEqual(ruleOf(keeping, ConstraintRule.Sentences), {
-    rule: ConstraintRule.Sentences,
+  assert.deepEqual(resultsOf(keeping).sentences, {
     passed: true,
     reason: "2 sentence(s), within the limit of 2",
   });
-  assert.deepEqual(ruleOf(`${keeping} Cut.`, ConstraintRule.Sentences), {
-    rule: ConstraintRule.Sentences,
+  assert.deepEqual(resultsOf(`${keeping} Cut.`).sentences, {
     passed: false,
     reason: "3 sentence(s), over the limit of 2",
   });
 });
 
 test("verdict: pass only when every rule passes, one reason per rule", () => {
-  const passing = keepsConstraints(keeping, constraints);
+  const passing = keepsConstraints(keeping, constraints, SHOT_TEXT_LIMIT);
   assert.equal(passing.verdict, Verdict.Pass);
-  assert.deepEqual(passing.rules.map((result) => result.rule), [ConstraintRule.Colour, ConstraintRule.Action, ConstraintRule.Sentences]);
+  assert.deepEqual(passing.rules.map((result) => result.reason), ['colour "red" found', 'action word "stops" found as "Stops"', "2 sentence(s), within the limit of 2"]);
   for (const output of ["Blue umbrella stops.", "Red umbrella waits.", `${keeping} Cut.`]) {
-    assert.equal(keepsConstraints(output, constraints).verdict, Verdict.Fail, output);
+    assert.equal(keepsConstraints(output, constraints, SHOT_TEXT_LIMIT).verdict, Verdict.Fail, output);
   }
 });

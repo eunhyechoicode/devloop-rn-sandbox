@@ -4,13 +4,15 @@ import { randomUUID } from "node:crypto";
 import { FIRST_USER_ARGUMENT } from "./lib/args/firstUserArgument.js";
 import { MockFlag, parseMockArgs, RunMode, runTraceOptions } from "./lib/args/parseMockArgs.js";
 import { TEXT_MODEL } from "./lib/gemini/geminiModels.js";
-import { mockText, type ModelCaller } from "./lib/gemini/mockText.js";
+import type { ModelCaller } from "./lib/gemini/geminiText.js";
+import { mockText } from "./lib/gemini/mockText.js";
 import { langfuse } from "./lib/langfuse/langfuse.js";
 import { runStep, stepValue } from "./lib/observe/generation.js";
 import { GenerationName } from "./lib/observe/GenerationName.js";
 import { runScript } from "./lib/observe/runScript.js";
 import { trace } from "./lib/observe/trace.js";
 import { getPrompt } from "./lib/prompts/getPrompt.js";
+import { SHOT_DIRECTION_PROMPT } from "./lib/prompts/shotDirectionPrompt.js";
 import { sceneScoring, scoreTraceOutcome } from "./lib/scores/sceneScoring.js";
 import { ScoreStepResult } from "./lib/scores/scoreStep.js";
 import { SCENE, SHOT_ID } from "./sampleShot.js";
@@ -26,7 +28,7 @@ runScript(async () => {
   const callModel: ModelCaller = isMock ? mockText : (await import("./lib/gemini/geminiText.js")).geminiText;
   const input = { scene: SCENE, shot_id: SHOT_ID, run_id: randomUUID() };
   await trace("shot-gemini-text", runTraceOptions(SCRIPT, mode, input), async () => {
-    const prompt = await getPrompt("shot-direction", { scene: SCENE });
+    const prompt = await getPrompt(SHOT_DIRECTION_PROMPT, { scene: SCENE });
     const attrs = { model: TEXT_MODEL, input: prompt.text, prompt: prompt.template, metadata: { label: prompt.label } };
     const outcome = await runStep(GenerationName.DraftGemini, attrs, () => callModel(TEXT_MODEL, prompt.text));
     // Scored first, also a failed call (false, no output); a failed score step keeps the draft and ends with exit 1.

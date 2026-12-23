@@ -6,7 +6,8 @@ import { FIRST_USER_ARGUMENT } from "./lib/args/firstUserArgument.js";
 import { MockFlag, parseMockArgs, RunMode, runTraceOptions } from "./lib/args/parseMockArgs.js";
 import { TEXT_MODEL, VIDEO_MODEL } from "./lib/gemini/geminiModels.js";
 import type { Video } from "./lib/gemini/geminiVideo.js";
-import { mockText, type ModelCaller } from "./lib/gemini/mockText.js";
+import type { ModelCaller } from "./lib/gemini/geminiText.js";
+import { mockText } from "./lib/gemini/mockText.js";
 import { MOCK_VIDEO_REQUEST, mockDecide, mockVideo } from "./lib/gemini/mockVideo.js";
 import type { Decide } from "./lib/judge/decideJudgment.js";
 import { judgeVideo } from "./lib/judge/judgeVideo.js";
@@ -19,7 +20,7 @@ import { runScript } from "./lib/observe/runScript.js";
 import type { StepResult } from "./lib/observe/StepResult.js";
 import { trace } from "./lib/observe/trace.js";
 import { mediaField } from "./lib/output/mediaField.js";
-import { saveMetadata } from "./lib/output/saveMetadata.js";
+import { METADATA_FILE, saveMetadata } from "./lib/output/saveMetadata.js";
 import { saveVideo } from "./lib/output/saveVideo.js";
 import { trySave } from "./lib/output/trySave.js";
 import { getPrompt } from "./lib/prompts/getPrompt.js";
@@ -71,7 +72,7 @@ async function videoRun(run: VideoRun, traceId: string) {
   const file = stepValue(rendered); // a failed render throws its own error: no file, nothing to check
   console.log(`saved ${file.path} (${file.bytes} bytes, sha256 ${file.sha256.slice(0, SHA256_PREVIEW_CHARS)}…)`);
   // A metadata write that fails is printed and counted; the check and the waiting line still run.
-  const metadataSaved = trySave("metadata.json", () => saveMetadata(runId, {
+  const metadataSaved = trySave(METADATA_FILE, () => saveMetadata(runId, {
     trace_id: traceId,
     scene: SCENE,
     video_prompt: videoPrompt,

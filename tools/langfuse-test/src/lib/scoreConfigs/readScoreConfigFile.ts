@@ -1,11 +1,10 @@
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { parse } from "yaml";
 import { isRecord } from "../json/isRecord.js";
 import { ConfigDataType, type ScoreConfigDefinition } from "./ScoreConfigDefinition.js";
 
-const CONFIG_FILE = join(dirname(fileURLToPath(import.meta.url)), "../../../score-configs/score-configs.yaml");
+const CONFIG_FILE = join(import.meta.dirname, "../../../score-configs/score-configs.yaml");
 const DATA_TYPES: string[] = Object.values(ConfigDataType);
 /** The API's rule for a config name: at most 80 letters, digits, underscores, spaces, periods, parentheses or hyphens. */
 const CONFIG_NAME = /^[A-Za-z0-9_ .()-]{1,80}$/;

@@ -1,9 +1,12 @@
 import type { LangfuseClient } from "@langfuse/client";
+import { errorMessage } from "../error/errorMessage.js";
 import type { StepOutcome } from "../observe/generation.js";
 import type { GenerationRef } from "../observe/GenerationRef.js";
 import { generationRule } from "./generationRule.js";
 import { generationVerdict } from "./generationVerdict.js";
-import type { ItemConstraints, SessionGeneration } from "./sessionGenerations.js";
+import type { ItemConstraints } from "./itemConstraints.js";
+import { ScoreName } from "./ScoreName.js";
+import type { SessionGeneration } from "./sessionGenerations.js";
 import { writeScore } from "./writeScore.js";
 
 /** One generation just made in this run, with the scene it should keep. */
@@ -30,10 +33,10 @@ export async function scoreStep(api: Pick<LangfuseClient["api"], "scores">, fini
     const target: SessionGeneration = { ...finished.generation, output: finished.output, itemId: finished.itemId, constraints: finished.constraints, lengthLimit: rule.length };
     const result = generationVerdict(target);
     await writeScore(api, target, result, configId);
-    console.log(`score ${rule.score} | ${observationId} | ${result.verdict} | ${result.comment}`);
+    console.log(`score ${ScoreName.KeepsConstraints} | ${observationId} | ${result.verdict} | ${result.comment}`);
     return ScoreStepResult.Scored;
   } catch (error) {
-    console.error(`score step failed for ${observationId}: ${error instanceof Error ? error.message : String(error)}. Retry: ${retryCommand}`);
+    console.error(`score step failed for ${observationId}: ${errorMessage(error)}. Retry: ${retryCommand}`);
     return ScoreStepResult.Failed;
   }
 }

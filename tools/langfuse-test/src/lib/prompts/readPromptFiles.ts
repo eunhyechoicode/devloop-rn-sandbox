@@ -1,6 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { parse } from "yaml";
 
 export type PromptFile = {
@@ -12,7 +11,7 @@ export type PromptFile = {
   prompt: string;
 };
 
-const PROMPT_DIR = join(dirname(fileURLToPath(import.meta.url)), "../../../prompts");
+const PROMPT_DIR = join(import.meta.dirname, "../../../prompts");
 
 /** Read every prompts/*.yaml. Git is the source of truth for fixed prompts. */
 export function readPromptFiles(): PromptFile[] {

@@ -1,7 +1,7 @@
 import type { TextPromptClient } from "@langfuse/client";
-import type { ModelCaller } from "../gemini/mockText.js";
+import type { ModelCaller } from "../gemini/geminiText.js";
 import type { langfuse } from "../langfuse/langfuse.js";
-import type { ItemConstraints } from "../scores/sessionGenerations.js";
+import type { ItemConstraints } from "../scores/itemConstraints.js";
 import type { CompareMode } from "./parseCompareArgs.js";
 import type { CallRow } from "./summaryTable.js";
 import type { Pair } from "./verifyExport.js";

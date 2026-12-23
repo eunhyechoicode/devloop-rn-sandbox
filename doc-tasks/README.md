@@ -47,3 +47,4 @@ report, and what the reviews found.
 | [DEV-131](DEV-131-short-log/README.md) | Tauri player: a short request log by default, the full one on request, and v1/stories.rs split by role | 3 | [#41](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/41) |
 | [DEV-135](DEV-135-remove-functions-that-a-library-or-a-cal/README.md) | Remove functions that a library or a caller already covers | 1 | [#42](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/42) |
 | [DEV-137](DEV-137-tauri-player-split-by-role/README.md) | Tauri player: split make-sample.mjs and protocol/tests.rs by role, and correct the text for a manifest over 1 MiB | 2 | [#43](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/43) |
+| [DEV-139](DEV-139-langfuse-test-keep-code-once/README.md) | langfuse-test: remove unused values, use what Node and JavaScript already have, and keep repeated code once | 3 | [#44](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/44) |

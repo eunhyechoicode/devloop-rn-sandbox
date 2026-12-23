@@ -1,3 +1,4 @@
+import { errorMessage } from "../error/errorMessage.js";
 import { ConfigAction, type ConfigPlanEntry } from "./ConfigPlan.js";
 import type { ScoreConfigsApi } from "./fetchScoreConfigs.js";
 
@@ -13,8 +14,7 @@ export async function createMissingConfigs(api: ScoreConfigsApi, plan: ConfigPla
     try {
       await api.scoreConfigs.create({ name, dataType, minValue, maxValue, description });
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      throw new Error(`created: ${created.join(", ") || "(none)"}; failed: ${name}: ${message}`, { cause: error });
+      throw new Error(`created: ${created.join(", ") || "(none)"}; failed: ${name}: ${errorMessage(error)}`, { cause: error });
     }
     created.push(name);
   }

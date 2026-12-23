@@ -7,6 +7,7 @@ import type { StepOutcome } from "../observe/generation.js";
 import { findScoreConfigId } from "../scoreConfigs/findScoreConfigId.js";
 import { ConfigDataType } from "../scoreConfigs/ScoreConfigDefinition.js";
 import { fetchItemConstraints } from "./fetchItemConstraints.js";
+import { ScoreFlag, scoreRetryCommand } from "./parseScoreArgs.js";
 import { ScoreName } from "./ScoreName.js";
 import { scoreOutcome, type SceneItem } from "./scoreStep.js";
 
@@ -25,6 +26,6 @@ export async function sceneScoring(api: Api, shotId: string, mockFlag: string | 
 /** The in-run score step of a single-trace script; the retry is score-run --trace, with the run's suffix. */
 export function scoreTraceOutcome(api: Pick<LangfuseClient["api"], "scores">, outcome: StepOutcome<string>, scoring: SceneScoring) {
   const prefix = scoring.suffix === undefined ? "" : `${DATASET_SUFFIX_ENV}=${scoring.suffix} `;
-  const retry = `${prefix}npm run score-run -- --trace ${outcome.generation.traceId} --run`;
+  const retry = `${prefix}${scoreRetryCommand(ScoreFlag.Trace, outcome.generation.traceId)}`;
   return scoreOutcome(api, outcome, scoring.scene, scoring.configId, retry);
 }

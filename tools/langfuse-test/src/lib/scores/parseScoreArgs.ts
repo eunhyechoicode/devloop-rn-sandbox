@@ -5,6 +5,11 @@ export enum ScoreFlag {
   Run = "--run",
 }
 
+/** The command a failed score step prints, to write the scores of its session or trace again. */
+export function scoreRetryCommand(flag: ScoreFlag.Session | ScoreFlag.Trace, id: string): string {
+  return `npm run score-run -- ${flag} ${id} ${ScoreFlag.Run}`;
+}
+
 /** What score-run reads: one compare-models session or one trace. */
 export enum ScoreTarget {
   Session = "session",

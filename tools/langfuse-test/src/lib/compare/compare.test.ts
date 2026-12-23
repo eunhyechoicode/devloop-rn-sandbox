@@ -74,7 +74,9 @@ test("summary: n/a for no cost, partial for half a cost, totals per model with f
   assert.deepEqual(summaryTable([]), ["model | scene | sec | in | out | cost | output"]);
 });
 
-test("failure accounting: failed calls, skipped items and a skipped model are named, the rest still run", async () => {
+test("failure accounting: failed calls, skipped items and a skipped model are named, the rest still run", async (context) => {
+  const errors: string[] = [];
+  context.mock.method(console, "error", (line: string) => errors.push(line));
   const planned = ["i1", "i2", "i3"];
   const runs: Record<string, { returned: string[]; failedCalls: string[] } | Error> = {
     ok: { returned: planned, failedCalls: [] },
@@ -93,6 +95,12 @@ test("failure accounting: failed calls, skipped items and a skipped model are na
   });
   assert.deepEqual(ran, Object.keys(runs));
   assert.deepEqual(failed, ["callFails", "itemSkipped", "wholeModelSkipped", "throws"]);
+  assert.deepEqual(errors, [
+    "callFails: 1 calls failed: i2",
+    "itemSkipped: 1 items missing a result: i3",
+    "wholeModelSkipped: 3 items missing a result: i1, i2, i3",
+    "throws: whole run failed",
+  ]);
 });
 
 test("export check: every pair needs its item span and a generation of its model under it", async () => {

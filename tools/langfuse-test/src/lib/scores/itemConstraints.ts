@@ -1,5 +1,8 @@
+import type { SceneConstraints } from "../datasets/readDatasetFiles.js";
 import { isRecord } from "../json/isRecord.js";
-import type { ItemConstraints } from "./sessionGenerations.js";
+
+/** What of a scene the rule check looks at. */
+export type ItemConstraints = Pick<SceneConstraints, "colour" | "action">;
 
 /** The constraints in a dataset item's expected output; colour and action must be non-empty text. */
 export function itemConstraints(itemId: string, expectedOutput: unknown): ItemConstraints {

@@ -1,6 +1,7 @@
 import { propagateAttributes } from "@langfuse/tracing";
-import type { ModelCaller } from "../gemini/mockText.js";
+import type { ModelCaller } from "../gemini/geminiText.js";
 import { langfuse } from "../langfuse/langfuse.js";
+import { ScoreFlag, scoreRetryCommand } from "../scores/parseScoreArgs.js";
 import { compileFor, LABEL, PROMPT } from "./comparePrompt.js";
 import { missingCallRows } from "./missingCallRows.js";
 import type { Dataset, RunRecords, ScoredPlan } from "./RunPlan.js";
@@ -40,7 +41,7 @@ function runOneItem(plan: ScoredPlan, callModel: ModelCaller, run: { model: stri
     const itemRun = {
       ...run, itemId, scene: sceneOf(item), constraints: scoring.constraints.get(itemId), configId: scoring.configId,
       attrs: { model: run.model, input, prompt, metadata: { label: LABEL, run_id: runId, mode } },
-      retry: `npm run score-run -- --session ${runId} --run`,
+      retry: scoreRetryCommand(ScoreFlag.Session, runId),
     };
     return scoredItemTask(langfuse.api, itemRun, () => callModel(run.model, input), sink);
   });

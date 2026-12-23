@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { NO_OUTPUT_COMMENT } from "./generationVerdict.js";
+import { scoreTraceOutcome } from "./sceneScoring.js";
 import { scoreOutcome, scoreStep, ScoreStepResult } from "./scoreStep.js";
 
 const generation = { observationId: "o1", traceId: "t1", startTime: "2026-12-18T01:15:01.575Z", environment: "development" };
@@ -36,6 +37,17 @@ test("a write that throws is a failed step: reported with the retry command, nev
   const fake = fakeScores(context, async () => Promise.reject(new Error("network down")));
   assert.equal(await scoreStep(fake.api, finished("draft-gemini", "A red umbrella. She stops."), "c1", RETRY), ScoreStepResult.Failed);
   assert.deepEqual(fake.lines.error, [`score step failed for o1: network down. Retry: ${RETRY}`]);
+});
+
+test("a script's failed score step prints the score-run --trace command, with the run's dataset suffix when it has one", async (context) => {
+  const fake = fakeScores(context, async () => Promise.reject(new Error("network down")));
+  const outcome = { name: "draft-gemini", generation, ms: 0, ok: true as const, value: "A red umbrella. She stops." };
+  const scene = { itemId: "shot-scenes-test.sh012", constraints: { colour: "red", action: "stops" } };
+  for (const suffix of ["-test", undefined]) assert.equal(await scoreTraceOutcome(fake.api, outcome, { scene, configId: "c1", suffix }), ScoreStepResult.Failed);
+  assert.deepEqual(fake.lines.error, [
+    "score step failed for o1: network down. Retry: LF_DATASET_SUFFIX=-test npm run score-run -- --trace t1 --run",
+    "score step failed for o1: network down. Retry: npm run score-run -- --trace t1 --run",
+  ]);
 });
 
 const sent = (fake: { sent: unknown[] }) => fake.sent as Record<string, unknown>[];
