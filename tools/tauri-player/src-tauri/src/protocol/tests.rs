@@ -7,14 +7,15 @@ use tauri::http::{HeaderName, Method, header};
 use super::range::parse_range;
 use super::*;
 use crate::format::Youstory;
-use crate::test_helpers::{SamplePiece, open_file_of};
+use crate::test_helpers::{SamplePiece, open_file_of, sample_manifest, with_sample_named};
 
 const MIB: usize = 1_048_576;
 const LARGE_SIZE: usize = MIB + 1000;
 const SMALL_TEXT: &str = "0123456789ABCDEF";
 const JSON_TEXT: &str = r#"{"t":1}"#;
 const OTHER_TEXT: &str = "other";
-const NOT_OPEN: &str = "cannot open the file";
+const STORY: &str = "/v1/stories/sample.youstory";
+const NOTHING: &str = "nothing at this address";
 
 // Numbers one after the other, so that bytes from a wrong place show.
 fn numbered_text(size: usize) -> String {
@@ -39,11 +40,11 @@ fn sample_story() -> Youstory {
 }
 
 fn sample_app() -> App {
-    app(Ok(sample_story()))
+    app(StoryFile::already_open(sample_story()))
 }
 
 fn app_without_a_file() -> App {
-    app(Err(NOT_OPEN.into()))
+    app(StoryFile::at("missing/sample.youstory".into()))
 }
 
 // Checks what holds for every answer, then returns it.
@@ -65,6 +66,23 @@ fn get(app: &App, path: &str, range: Option<&str>) -> Response<Vec<u8>> {
     send(app, Method::GET, path, range)
 }
 
+fn get_in_story(app: &App, path: &str, range: Option<&str>) -> Response<Vec<u8>> {
+    get(app, &in_story(path), range)
+}
+
+fn in_story(path: &str) -> String {
+    format!("{STORY}{path}")
+}
+
+// The JSON of a 200 with the three headers of every whole body.
+fn get_json(app: &App, path: &str) -> Value {
+    let response = get(app, path, None);
+    assert_eq!(response.status(), 200, "{path}");
+    assert_eq!(value(&response, header::CONTENT_TYPE), "application/json");
+    assert_eq!(response.headers().len(), 3, "{:?}", response.headers());
+    serde_json::from_slice(response.body()).unwrap()
+}
+
 fn value(response: &Response<Vec<u8>>, name: HeaderName) -> &str {
     let found = response.headers().get(name);
     found.map_or("(none)", |found| found.to_str().unwrap())
@@ -82,7 +100,7 @@ fn assert_fails(response: &Response<Vec<u8>>, status: u16, text: &str) {
 fn one_range_gives_exactly_its_bytes_and_says_which() {
     let app = sample_app();
     let large_text = numbered_text(LARGE_SIZE);
-    let (small, large) = (("/b/5a", SMALL_TEXT), ("/b/1a", large_text.as_str()));
+    let (small, large) = (("/blob/5a", SMALL_TEXT), ("/blob/1a", large_text.as_str()));
     for ((path, text), range, first, last) in [
         (small, "bytes=0-1", 0, 1),
         (small, "bytes=5-9", 5, 9),
@@ -102,7 +120,7 @@ fn one_range_gives_exactly_its_bytes_and_says_which() {
         (large, "bytes=5-1048581", 5, MIB + 4),
         (large, "bytes=-1048577", 999, MIB + 998),
     ] {
-        let response = get(&app, path, Some(range));
+        let response = get_in_story(&app, path, Some(range));
         assert_eq!(response.status(), 206, "{range}");
         assert!(*response.body() == text.as_bytes()[first..=last], "{range}");
         let content_range = format!("bytes {first}-{last}/{}", text.len());
@@ -116,23 +134,23 @@ fn one_range_gives_exactly_its_bytes_and_says_which() {
 fn a_bad_range_is_416_with_the_size_of_the_piece() {
     let app = sample_app();
     for (path, range, size) in [
-        ("/b/5a", "bytes=16-", 16),
-        ("/b/5a", "bytes=16-20", 16),
-        ("/b/5a", "bytes=99999999999999999999999-", 16),
-        ("/b/5a", "bytes=9-5", 16),
-        ("/b/5a", "bytes=-0", 16),
-        ("/b/e0", "bytes=0-", 0),
-        ("/b/e0", "bytes=0-0", 0),
-        ("/b/e0", "bytes=-1", 0),
-        ("/b/5a", "bytes=0-1,4-5", 16),
-        ("/b/5a", "bytes=-", 16),
-        ("/b/5a", "bytes=5", 16),
-        ("/b/5a", "bytes=+1-5", 16),
-        ("/b/5a", "bytes=1-x", 16),
-        ("/b/5a", "items=0-1", 16),
-        ("/b/5a", "", 16),
+        ("/blob/5a", "bytes=16-", 16),
+        ("/blob/5a", "bytes=16-20", 16),
+        ("/blob/5a", "bytes=99999999999999999999999-", 16),
+        ("/blob/5a", "bytes=9-5", 16),
+        ("/blob/5a", "bytes=-0", 16),
+        ("/blob/e0", "bytes=0-", 0),
+        ("/blob/e0", "bytes=0-0", 0),
+        ("/blob/e0", "bytes=-1", 0),
+        ("/blob/5a", "bytes=0-1,4-5", 16),
+        ("/blob/5a", "bytes=-", 16),
+        ("/blob/5a", "bytes=5", 16),
+        ("/blob/5a", "bytes=+1-5", 16),
+        ("/blob/5a", "bytes=1-x", 16),
+        ("/blob/5a", "items=0-1", 16),
+        ("/blob/5a", "", 16),
     ] {
-        let response = get(&app, path, Some(range));
+        let response = get_in_story(&app, path, Some(range));
         assert_eq!(response.status(), 416, "{range}");
         let content_range = format!("bytes */{size}");
         assert_eq!(value(&response, header::CONTENT_RANGE), content_range);
@@ -152,13 +170,13 @@ fn without_a_range_a_body_of_at_most_1_mib_is_sent_whole() {
     let app = sample_app();
     let limit_text = numbered_text(MIB);
     for (path, content_type, text) in [
-        ("/b/5a", "video/mp4", SMALL_TEXT),
-        ("/b/15", "application/json", JSON_TEXT),
-        ("/b/0c", "application/octet-stream", OTHER_TEXT),
-        ("/b/e0", "application/json", ""),
-        ("/b/11", "video/mp4", &limit_text),
+        ("/blob/5a", "video/mp4", SMALL_TEXT),
+        ("/blob/15", "application/json", JSON_TEXT),
+        ("/blob/0c", "application/octet-stream", OTHER_TEXT),
+        ("/blob/e0", "application/json", ""),
+        ("/blob/11", "video/mp4", &limit_text),
     ] {
-        let response = get(&app, path, None);
+        let response = get_in_story(&app, path, None);
         assert_eq!(response.status(), 200, "{path}");
         assert!(response.body() == text.as_bytes(), "{path}");
         assert_eq!(value(&response, header::CONTENT_TYPE), content_type);
@@ -168,9 +186,9 @@ fn without_a_range_a_body_of_at_most_1_mib_is_sent_whole() {
     for manifest in [sample_story().manifest, limit_manifest] {
         let mut story = sample_story();
         story.manifest = manifest.clone();
-        let app = super::app(Ok(story));
+        let app = super::app(StoryFile::already_open(story));
         for range in [None, Some("bytes=0-1")] {
-            let response = get(&app, "/m/current", range);
+            let response = get_in_story(&app, "/manifest.json", range);
             assert_eq!(response.status(), 200);
             assert!(*response.body() == manifest);
             assert_eq!(value(&response, header::CONTENT_TYPE), "application/json");
@@ -182,9 +200,9 @@ fn without_a_range_a_body_of_at_most_1_mib_is_sent_whole() {
 fn without_a_range_a_larger_body_is_an_error_that_asks_for_one() {
     let mut story = sample_story();
     story.manifest = vec![b' '; MIB + 1];
-    let app = app(Ok(story));
-    for path in ["/b/1a", "/m/current"] {
-        let response = get(&app, path, None);
+    let app = app(StoryFile::already_open(story));
+    for path in ["/blob/1a", "/manifest.json"] {
+        let response = get_in_story(&app, path, None);
         assert_eq!(response.status(), 400, "{path}");
         assert_eq!(response.body(), b"larger than 1 MiB: a Range is required");
     }
@@ -195,15 +213,15 @@ fn any_other_path_is_404() {
     let app = sample_app();
     for path in [
         "/",
-        "/m",
-        "/m/current/",
-        "/b",
-        "/b/",
-        "/b/5b",
-        "/b/5a/",
+        "/manifest",
+        "/manifest.json/",
+        "/blob",
+        "/blob/",
+        "/blob/5b",
+        "/blob/5a/",
         "/5a",
     ] {
-        assert_eq!(get(&app, path, None).status(), 404, "{path}");
+        assert_eq!(get_in_story(&app, path, None).status(), 404, "{path}");
     }
 }
 
@@ -211,8 +229,9 @@ fn any_other_path_is_404() {
 fn any_other_method_is_405() {
     let app = sample_app();
     for method in [Method::POST, Method::HEAD, Method::OPTIONS] {
-        for path in ["/m/current", "/b/5a"] {
-            assert_eq!(send(&app, method.clone(), path, None).status(), 405);
+        for path in ["/manifest.json", "/blob/5a"] {
+            let response = send(&app, method.clone(), &in_story(path), None);
+            assert_eq!(response.status(), 405);
         }
     }
 }
@@ -222,8 +241,8 @@ fn a_read_that_comes_back_short_is_500() {
     let mut story = sample_story();
     // The last piece of the file, moved one byte past the end.
     story.pieces.get_mut("1a").unwrap().range.offset += 1;
-    let app = app(Ok(story));
-    let response = get(&app, "/b/1a", Some("bytes=-4"));
+    let app = app(StoryFile::already_open(story));
+    let response = get_in_story(&app, "/blob/1a", Some("bytes=-4"));
     assert_eq!(response.status(), 500);
     assert_eq!(value(&response, header::CONTENT_RANGE), "(none)");
 }
@@ -231,36 +250,46 @@ fn a_read_that_comes_back_short_is_500() {
 #[test]
 fn an_address_counts_as_it_was_sent() {
     let app = sample_app();
-    // %35 is an escaped 5, %63 an escaped c. The last three are not escapes of UTF-8 text.
+    // %35 is an escaped 5, %6D an escaped m. The last three are not escapes of UTF-8 text.
     for path in [
-        "/b/%35a",
-        "/m/%63urrent",
-        "/m%2Fcurrent",
-        "/b/5a%2F",
-        "/b//5a",
-        "/b/5a/5a",
-        "/b/?5a",
-        "/b/%",
-        "/b/%zz",
-        "/b/%ff",
+        "/blob/%35a",
+        "/%6Danifest.json",
+        "%2Fmanifest.json",
+        "/blob/5a%2F",
+        "/blob//5a",
+        "/blob/5a/5a",
+        "/blob/?5a",
+        "/blob/%",
+        "/blob/%zz",
+        "/blob/%ff",
     ] {
-        assert_fails(&get(&app, path, None), 404, "nothing at this address");
+        assert_fails(&get_in_story(&app, path, None), 404, NOTHING);
     }
-    for (path, text) in [("/b/5a?a=1", SMALL_TEXT), ("/b/15?", JSON_TEXT)] {
-        let response = get(&app, path, None);
+    for (path, text) in [("/blob/5a?a=1", SMALL_TEXT), ("/blob/15?", JSON_TEXT)] {
+        let response = get_in_story(&app, path, None);
         assert_eq!(response.status(), 200, "{path}");
         assert_eq!(response.body(), text.as_bytes());
     }
-    assert_eq!(get(&app, "/m/current?a=1", None).status(), 200);
+    assert_eq!(get_in_story(&app, "/manifest.json?a=1", None).status(), 200);
 }
 
 #[test]
 fn another_method_gets_the_same_405_at_every_address() {
     let app = sample_app();
+    let mut paths = [
+        "/manifest.json",
+        "/blob/5a",
+        "/blob/1a",
+        "/blob/5b",
+        "/blob/%ff",
+    ]
+    .map(in_story)
+    .to_vec();
+    paths.extend(["/", "/v1/stories", STORY].map(String::from));
     for method in [
         "HEAD", "POST", "PUT", "DELETE", "OPTIONS", "CONNECT", "OTHER",
     ] {
-        for path in ["/m/current", "/b/5a", "/b/1a", "/b/5b", "/b/%ff", "/"] {
+        for path in &paths {
             let method = Method::from_bytes(method.as_bytes()).unwrap();
             let response = send(&app, method, path, Some("bytes=0-1"));
             assert_fails(&response, 405, "only GET is answered");
@@ -272,8 +301,8 @@ fn another_method_gets_the_same_405_at_every_address() {
 fn the_thread_that_asks_makes_the_answer() {
     let this_thread = || format!("{:?}", thread::current().id());
     let handler = move || async move { this_thread() };
-    let file = Arc::new(Ok(sample_story()));
-    let router = router(file).route("/thread", axum::routing::get(handler));
+    let file = StoryFile::already_open(sample_story());
+    let router = router(Arc::new(file)).route("/thread", axum::routing::get(handler));
     let app = with_middleware(router);
     let request = Request::get("youstory://localhost/thread");
     let response = answer(&app, request.body(Vec::new()).unwrap());
@@ -295,10 +324,10 @@ fn v1_app_gives_the_name_and_version_with_and_without_a_file() {
 
 #[test]
 fn an_unknown_address_of_the_api_is_answered_like_any_other() {
-    let (app, app_without_a_file) = (sample_app(), app_without_a_file());
-    for path in ["/v1", "/v1/", "/v1/unknown", "/v1/app/", "/v2/app", "/app"] {
-        assert_fails(&get(&app, path, None), 404, "nothing at this address");
-        assert_fails(&get(&app_without_a_file, path, None), 500, NOT_OPEN);
+    for app in [sample_app(), app_without_a_file()] {
+        for path in ["/v1", "/v1/", "/v1/unknown", "/v1/app/", "/v2/app", "/app"] {
+            assert_fails(&get(&app, path, None), 404, NOTHING);
+        }
     }
 }
 
@@ -315,13 +344,15 @@ fn another_method_gets_405_under_v1_with_and_without_a_file() {
 }
 
 #[test]
-fn without_a_file_get_gets_the_reason_and_another_method_405_outside_v1() {
-    let app = app_without_a_file();
-    for path in ["/m/current", "/b/5a", "/b/%ff", "/", "/v2/app", "/v1x"] {
-        assert_fails(&get(&app, path, Some("bytes=0-1")), 500, NOT_OPEN);
-        for method in [Method::HEAD, Method::POST, Method::OPTIONS] {
-            let response = send(&app, method, path, Some("bytes=0-1"));
-            assert_fails(&response, 405, "only GET is answered");
+fn outside_v1_get_gets_404_and_another_method_405_with_and_without_a_file() {
+    for app in [sample_app(), app_without_a_file()] {
+        // The first two are the addresses that the page asked for before there was a list.
+        for path in ["/m/current", "/b/5a", "/b/%ff", "/", "/v2/app", "/v1x"] {
+            assert_fails(&get(&app, path, Some("bytes=0-1")), 404, NOTHING);
+            for method in [Method::HEAD, Method::POST, Method::OPTIONS] {
+                let response = send(&app, method, path, Some("bytes=0-1"));
+                assert_fails(&response, 405, "only GET is answered");
+            }
         }
     }
 }
@@ -340,18 +371,20 @@ fn another_method_gets_405_under_a_version_that_does_not_exist() {
 fn every_kind_of_answer_has_the_origin_header_once() {
     let mut story = sample_story();
     story.pieces.get_mut("1a").unwrap().range.offset += 1;
-    let app = app(Ok(story));
+    let app = app(StoryFile::already_open(story));
     for (method, path, range, status) in [
-        (Method::GET, "/m/current", None, 200),
-        (Method::GET, "/v1/app", None, 200),
-        (Method::GET, "/b/5a", Some("bytes=0-1"), 206),
-        (Method::GET, "/b/1a", None, 400),
-        (Method::GET, "/b/5b", None, 404),
-        (Method::HEAD, "/b/5a", None, 405),
-        (Method::GET, "/b/5a", Some("bytes=16-"), 416),
-        (Method::GET, "/b/1a", Some("bytes=-4"), 500),
+        (Method::GET, in_story("/manifest.json"), None, 200),
+        (Method::GET, "/v1/app".into(), None, 200),
+        (Method::GET, "/v1/stories".into(), None, 200),
+        (Method::GET, STORY.into(), None, 200),
+        (Method::GET, in_story("/blob/5a"), Some("bytes=0-1"), 206),
+        (Method::GET, in_story("/blob/1a"), None, 400),
+        (Method::GET, in_story("/blob/5b"), None, 404),
+        (Method::HEAD, in_story("/blob/5a"), None, 405),
+        (Method::GET, in_story("/blob/5a"), Some("bytes=16-"), 416),
+        (Method::GET, in_story("/blob/1a"), Some("bytes=-4"), 500),
     ] {
-        let response = send(&app, method, path, range);
+        let response = send(&app, method, &path, range);
         assert_eq!(response.status(), status, "{path}");
         let origins = response
             .headers()
@@ -365,7 +398,14 @@ fn the_openapi_document_shows_v1_app_and_its_answer() {
     let document = serde_json::to_value(api_routes().into_openapi()).unwrap();
     assert_eq!(document["info"]["title"], "tauri-player");
     let paths = document["paths"].as_object().unwrap();
-    assert_eq!(paths.keys().collect::<Vec<_>>(), ["/v1/app"]);
+    let addresses = [
+        "/v1/app",
+        "/v1/stories",
+        "/v1/stories/{file}",
+        "/v1/stories/{file}/blob/{sha256}",
+        "/v1/stories/{file}/manifest.json",
+    ];
+    assert_eq!(paths.keys().collect::<Vec<_>>(), addresses);
     let answer = &paths["/v1/app"]["get"]["responses"]["200"]["content"]["application/json"];
     assert_eq!(answer["schema"]["$ref"], "#/components/schemas/AppInfo");
     let info = &document["components"]["schemas"]["AppInfo"];
@@ -375,24 +415,254 @@ fn the_openapi_document_shows_v1_app_and_its_answer() {
     }
 }
 
-// The test harness keeps stderr to itself, so this test starts itself once more and reads it there.
 #[test]
-fn a_debug_build_writes_one_line_for_each_request() {
+fn the_openapi_document_shows_the_parameters_and_answers_of_the_stories() {
+    let document = serde_json::to_value(api_routes().into_openapi()).unwrap();
+    for (path, expected_names, expected_answers) in [
+        ("", "", "200 json"),
+        ("/{file}", "file", "200 json, 404 plain, 500 plain"),
+        (
+            "/{file}/manifest.json",
+            "file",
+            "200 json, 400 plain, 404 plain, 409 plain",
+        ),
+        (
+            "/{file}/blob/{sha256}",
+            "file, sha256",
+            "200 octet-stream, 206 octet-stream, 400 plain, 404 plain, 409 plain, 416 plain, 500 plain",
+        ),
+    ] {
+        let get = &document["paths"][format!("/v1/stories{path}")]["get"];
+        let parameters = get["parameters"].as_array().into_iter().flatten();
+        let names = parameters.map(|parameter| parameter["name"].as_str().unwrap());
+        assert_eq!(names.collect::<Vec<_>>().join(", "), expected_names);
+        let responses = get["responses"].as_object().unwrap().iter();
+        let answers = responses.map(|(status, response)| {
+            let content_type = response["content"].as_object().unwrap().keys().next();
+            let (_, kind) = content_type.unwrap().split_once('/').unwrap();
+            format!("{status} {kind}")
+        });
+        assert_eq!(answers.collect::<Vec<_>>().join(", "), expected_answers);
+    }
+    // Without a schema the content is raw bytes.
+    let piece = &document["paths"]["/v1/stories/{file}/blob/{sha256}"]["get"]["responses"];
+    for status in ["200", "206"] {
+        let expected = json!({ "application/octet-stream": {} });
+        assert_eq!(piece[status]["content"], expected, "{status}");
+    }
+}
+
+#[test]
+fn the_list_has_the_file_name_alone_and_needs_no_file() {
+    for (path, names) in [
+        ("missing/sample.youstory", vec!["sample.youstory"]),
+        ("missing/a b.youstory", vec!["a b.youstory"]),
+        ("/", vec![]),
+        ("missing/..", vec![]),
+    ] {
+        let app = app(StoryFile::at(path.into()));
+        assert_eq!(get_json(&app, "/v1/stories"), json!({ "stories": names }));
+    }
+}
+
+#[test]
+fn a_file_is_opened_by_its_escaped_name_and_then_answers() {
+    for (name, escaped) in [
+        ("sample.youstory", "sample.youstory"),
+        ("a b.youstory", "a%20b.youstory"),
+        ("100%.youstory", "100%25.youstory"),
+        ("%41.youstory", "%2541.youstory"),
+        ("ü?#&+{x}.youstory", "%C3%BC%3F%23%26%2B%7Bx%7D.youstory"),
+    ] {
+        with_sample_named(name, |path| {
+            let app = app(StoryFile::at(path.into()));
+            let address = format!("/v1/stories/{escaped}");
+            let manifest = format!("{address}/manifest.json");
+            let expected = json!({ "file": name, "manifest": manifest });
+            assert_eq!(get_json(&app, &address), expected);
+            assert_eq!(get_json(&app, &manifest), sample_manifest());
+            let piece = format!("{address}/blob/71e1b2");
+            assert_eq!(get_json(&app, &piece), json!({ "t": 1 }));
+        });
+    }
+}
+
+#[test]
+fn the_answer_to_an_opening_does_not_repeat_how_the_name_was_spelled() {
+    let app = sample_app();
+    let expected = json!({ "file": "sample.youstory", "manifest": in_story("/manifest.json") });
+    for spelling in [
+        "sample.youstory",
+        "%73ample%2eyoustory",
+        "sample.youstory?a=1",
+    ] {
+        let address = format!("/v1/stories/{spelling}");
+        assert_eq!(get_json(&app, &address), expected);
+    }
+}
+
+#[test]
+fn a_name_that_is_not_in_the_list_is_404_at_every_address_of_a_file() {
+    for app in [sample_app(), app_without_a_file()] {
+        for name in [
+            "other.youstory",
+            "Sample.youstory",
+            "sample.youstory%20",
+            "..%2Fother.youstory",
+            "..%2Fsample.youstory",
+            "missing%2Fsample.youstory",
+            "sample.youstory%2F",
+            "",
+            "%",
+            "%zz",
+            "%ff",
+            "sample.youstory%",
+            "sample.youstory%ff",
+        ] {
+            for end in ["", "/manifest.json", "/blob/5a"] {
+                let address = format!("/v1/stories/{name}{end}");
+                assert_fails(&get(&app, &address, None), 404, NOTHING);
+            }
+        }
+    }
+}
+
+// axum leaves a broken escape in the name as it is, so it would be equal to a name that has one.
+#[test]
+fn a_broken_escape_is_404_even_when_a_file_is_called_so() {
+    for name in ["100%.youstory", "%zz.youstory", "%4.youstory", "100%"] {
+        with_sample_named(name, |path| {
+            let app = app(StoryFile::at(path.into()));
+            let escaped = format!("/v1/stories/{}", name.replace('%', "%25"));
+            assert_eq!(get(&app, &escaped, None).status(), 200);
+            for end in ["", "/manifest.json", "/blob/71e1b2"] {
+                let address = format!("/v1/stories/{name}{end}");
+                assert_fails(&get(&app, &address, None), 404, NOTHING);
+            }
+        });
+    }
+}
+
+#[test]
+fn before_the_opening_the_manifest_and_the_pieces_are_409() {
+    let app = app_without_a_file();
+    let text = "not open yet: open it first with GET /v1/stories/sample.youstory";
+    for path in ["/manifest.json", "/blob/5a", "/blob/5b"] {
+        assert_fails(&get_in_story(&app, path, Some("bytes=0-1")), 409, text);
+    }
+    for path in [
+        "/",
+        "/blob",
+        "/blob/",
+        "/blob/5a/",
+        "/blob/%",
+        "/blob/%zz",
+        "/blob/%ff",
+    ] {
+        assert_fails(&get_in_story(&app, path, None), 404, NOTHING);
+    }
+}
+
+#[test]
+fn openings_at_the_same_time_get_the_same_answer() {
+    with_sample_named("sample.youstory", |path| {
+        let app = app(StoryFile::at(path.into()));
+        let expected = json!({ "file": "sample.youstory", "manifest": in_story("/manifest.json") });
+        thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| assert_eq!(get_json(&app, STORY), expected));
+            }
+        });
+    });
+}
+
+// The test harness keeps stderr to itself, so a log test starts itself once more and reads it there.
+fn assert_log(test: &str, send_requests: impl FnOnce(), lines: &[String]) {
     const SECOND_RUN: &str = "TAURI_PLAYER_LOG_TEST";
     if env::var_os(SECOND_RUN).is_some() {
-        let app = sample_app();
-        get(&app, "/v1/app?a=1", None);
-        get(&app, "/b/%35a", None);
-        send(&app, Method::HEAD, "/b/5a", None);
-        return;
+        return send_requests();
     }
     let output = Command::new(env::current_exe().unwrap())
         .args(["--exact", "--nocapture"])
-        .arg("protocol::tests::a_debug_build_writes_one_line_for_each_request")
+        .arg(format!("protocol::tests::{test}"))
         .env(SECOND_RUN, "1")
         .output()
         .unwrap();
-    let lines = "GET /v1/app 200\nGET /b/%35a 404\nHEAD /b/5a 405\n";
-    let expected = if cfg!(debug_assertions) { lines } else { "" };
+    let lines = if cfg!(debug_assertions) { lines } else { &[] };
+    let expected: String = lines.iter().map(|line| format!("{line}\n")).collect();
     assert_eq!(String::from_utf8(output.stderr).unwrap(), expected);
+}
+
+#[test]
+fn a_debug_build_writes_one_line_for_each_request() {
+    let requests = [
+        ("GET", "/v1/app?a=1", 200),
+        ("GET", "/v1/stories", 200),
+        ("GET", "/v1/stories/sample.youstory", 200),
+        ("GET", "/v1/stories/sample.youstory/manifest.json", 200),
+        ("GET", "/v1/stories/sample%2Eyoustory/blob/%35a", 404),
+        ("GET", "/v1/stories/sample.youstory/blob/0123456789", 404),
+        ("GET", "/nothing/here", 404),
+        ("HEAD", "/v1/stories", 405),
+        ("HEAD", "/v1/stories/sample.youstory/blob/5a", 405),
+    ];
+    let send_requests = || {
+        let app = sample_app();
+        for (method, path, _) in requests {
+            send(&app, method.parse().unwrap(), path, None);
+        }
+    };
+    let lines = requests.map(|(method, path, status)| {
+        let path = path.trim_end_matches("?a=1");
+        format!("{method} {path} {status}")
+    });
+    let test = "a_debug_build_writes_one_line_for_each_request";
+    assert_log(test, send_requests, &lines);
+}
+
+// The sample story with other hashes and names, and its last piece moved one byte past the end.
+fn story_for_the_log() -> Youstory {
+    let mut story = sample_story();
+    story.pieces.get_mut("1a").unwrap().range.offset += 1;
+    for (hash, new_hash, name) in [
+        ("15", "cabcdfd80123", "story.json"),
+        ("5a", "25d9ad6f0123", "media/video/s001.mp4"),
+        ("11", "ééééééééé", "é b\r\nGET /\u{1b}[2J.mp4"),
+    ] {
+        let mut piece = story.pieces.remove(hash).unwrap();
+        piece.name = name.into();
+        story.pieces.insert(new_hash.into(), piece);
+    }
+    story
+}
+
+#[test]
+fn the_line_of_a_found_piece_has_a_short_hash_and_its_name() {
+    let (json, video) = ("cabcdfd80123", "25d9ad6f0123");
+    let requests = [
+        (json, None, "cabcdfd8 200 story.json"),
+        (video, None, "25d9ad6f 200 media/video/s001.mp4"),
+        (
+            video,
+            Some("bytes=0-1"),
+            "25d9ad6f 206 media/video/s001.mp4",
+        ),
+        (
+            video,
+            Some("bytes=16-"),
+            "25d9ad6f 416 media/video/s001.mp4",
+        ),
+        ("1a", None, "1a 400 media/video/large.mp4"),
+        ("1a", Some("bytes=-4"), "1a 500 media/video/large.mp4"),
+        ("ééééééééé", None, r"éééééééé 200 é b\r\nGET /\u{1b}[2J.mp4"),
+    ];
+    let send_requests = || {
+        let app = app(StoryFile::already_open(story_for_the_log()));
+        for (hash, range, _) in requests {
+            get_in_story(&app, &format!("/blob/{hash}"), range);
+        }
+    };
+    let lines = requests.map(|(_, _, line)| format!("GET {STORY}/blob/{line}"));
+    let test = "the_line_of_a_found_piece_has_a_short_hash_and_its_name";
+    assert_log(test, send_requests, &lines);
 }

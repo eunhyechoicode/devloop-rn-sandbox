@@ -110,3 +110,16 @@ pub fn with_file<Output>(
     fs::remove_file(&path).unwrap();
     result
 }
+
+// Writes the sample to a file with this name, in a folder of its own.
+pub fn with_sample_named(name: &str, use_file: impl FnOnce(&Path)) {
+    with_file("", |path| {
+        let folder = path.with_extension("folder");
+        let file = folder.join(name);
+        fs::create_dir(&folder).unwrap();
+        fs::write(&file, sample_file()).unwrap();
+        use_file(&file);
+        fs::remove_file(&file).unwrap();
+        fs::remove_dir(&folder).unwrap();
+    });
+}
