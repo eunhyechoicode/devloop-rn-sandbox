@@ -230,14 +230,35 @@ port:
 
 A request goes from the page to the web view, which hands it to the app's handler for the scheme
 (`src-tauri/src/lib.rs`). The handler calls an axum router (`src-tauri/src/protocol/`), which picks
-the function that answers. Around the router is a stack of middleware, which writes one line for
-each request to stderr (debug builds only), lets the page read every answer
-(`Access-Control-Allow-Origin`) and refuses every method but GET. All of it is built once at start
-and called directly, without axum's server, and the answer is made on the thread that received the
-request.
+the function that answers. Around the router is a stack of middleware, which logs every request (debug
+builds only), lets the page read every answer (`Access-Control-Allow-Origin`) and refuses every method
+but GET. All of it is built once at start and called directly, without axum's server, and the answer is
+made on the thread that received the request.
 
-A line of that log is the method, the address and the status; for a piece that was found, the address
-ends with only the first 8 characters of the hash, and the piece's name follows the status.
+The log goes to stderr. A line is the level, the method, the address and the status; for a piece that
+was found, the address ends with only the first 8 characters of the hash, and the piece's name follows
+the status, for a part (status 206) with the bytes that were sent:
+
+```text
+DEBUG GET /v1/stories/sample.youstory/blob/cabcdfd8 200 story.json
+DEBUG GET /v1/stories/sample.youstory/blob/25d9ad6f 206 media/video/s001.mp4 bytes 0-1
+TRACE GET /v1/stories/sample.youstory/blob/25d9ad6f 206 media/video/s001.mp4 bytes 8-25
+```
+
+The media player of the system reads a clip in small ranges, so one clip is asked for in many parts.
+Those that do not start at byte 0 have the level TRACE; everything else, failures included, has DEBUG.
+The variable `RUST_LOG` chooses what is shown:
+
+- unset: the DEBUG lines of this app;
+- `RUST_LOG=trace`: every part too. On macOS no other crate in the app writes to this log so far;
+- `RUST_LOG=tauri_player_lib=trace`: every part, and only the lines of this app in any case.
+
+```bash
+RUST_LOG=trace npm run tauri dev
+```
+
+A thread of the library `tracing-appender` writes the lines, so no request waits for the log: when
+its queue is full, lines are dropped, and when the app ends suddenly, the last ones can be missing.
 
 Every address belongs to a version of the API, so far only to `/v1`. One more address,
 `youstory://localhost/v1/app`, gives the app's name and version as JSON; the page does not ask for

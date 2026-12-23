@@ -44,3 +44,4 @@ report, and what the reviews found.
 | [DEV-121](DEV-121-middleware-v1/README.md) | Tauri player: middleware for every answer, and a /v1 router with one small API and its OpenAPI document | 2 | [#38](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/38) |
 | [DEV-125](DEV-125-get-check-no-version/README.md) | Tauri player: make the GET check independent of the API version, so that a /v2 needs no change in the middleware | 1 | [#39](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/39) |
 | [DEV-126](DEV-126-stories-addresses/README.md) | Tauri player: open the story by a request, with every address under /v1/stories, and readable log lines | 3 | [#40](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/40) |
+| [DEV-131](DEV-131-short-log/README.md) | Tauri player: a short request log by default, the full one on request, and v1/stories.rs split by role | 3 | [#41](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/41) |

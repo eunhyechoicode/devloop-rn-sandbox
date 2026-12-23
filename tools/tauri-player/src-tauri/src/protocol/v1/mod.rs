@@ -13,8 +13,5 @@ use crate::story_file::StoryFile;
 pub(super) fn routes() -> OpenApiRouter<Arc<StoryFile>> {
     OpenApiRouter::new()
         .routes(routes!(app::describe_app))
-        .routes(routes!(stories::list_stories))
-        .routes(routes!(stories::open_story))
-        .routes(routes!(stories::serve_manifest))
-        .routes(routes!(stories::serve_blob))
+        .merge(stories::routes())
 }

@@ -18,5 +18,10 @@ serde_json = "1.0.157"
 axum = { version = "0.8.9", default-features = false, features = ["json"] }
 tower = { version = "0.5.3", features = ["util"] }
 futures-executor = "0.3.34"
+# Only what the log needs. The default features of tracing-subscriber would also show the lines that
+# other crates write to the crate "log".
+tracing = { version = "0.1.45", default-features = false }
+tracing-subscriber = { version = "0.3.24", default-features = false, features = ["env-filter", "fmt"] }
+tracing-appender = "0.2.6"
 utoipa = "6"
 utoipa-axum = "0.3"
