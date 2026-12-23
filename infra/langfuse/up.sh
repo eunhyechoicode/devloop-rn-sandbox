@@ -171,9 +171,10 @@ grep -q '127.0.0.1:3000:3000' compose.local.yml
 grep -q '127.0.0.1:9090:9000' compose.local.yml
 
 # Every published port must end up on 127.0.0.1. The rendered config holds the secrets from
-# .env, so it goes straight into the check. When Compose, jq or the check fails, the pipeline
-# fails (pipefail) and the script stops here (set -e): nothing is started.
-"${COMPOSE[@]}" config --format json | /bin/bash "$CHECK_PORTS"
+# .env, so it goes straight into the check, and Compose's own errors are dropped: they can quote
+# a value from .env. When Compose, jq or the check fails, the pipeline fails (pipefail) and the
+# script stops here (set -e): nothing is started.
+"${COMPOSE[@]}" config --format json 2>/dev/null | /bin/bash "$CHECK_PORTS"
 
 "${COMPOSE[@]}" up -d
 
