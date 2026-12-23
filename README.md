@@ -230,14 +230,36 @@ port:
 
 A request goes from the page to the web view, which hands it to the app's handler for the scheme
 (`src-tauri/src/lib.rs`). The handler calls an axum router (`src-tauri/src/protocol/`), which picks
-the function that answers. Around the router is a stack of middleware, which writes one line for
-each request to stderr (debug builds only), lets the page read every answer
+the function that answers. Around the router is a stack of middleware, which writes a log of the
+requests to stderr (debug builds only), lets the page read every answer
 (`Access-Control-Allow-Origin`) and refuses every method but GET. All of it is built once at start
 and called directly, without axum's server, and the answer is made on the thread that received the
 request.
 
 A line of that log is the method, the address and the status; for a piece that was found, the address
-ends with only the first 8 characters of the hash, and the piece's name follows the status.
+ends with only the first 8 characters of the hash, and the piece's name follows the status. The media
+player of the system reads a clip in small ranges, so one clip is asked for in many parts. The log is
+therefore short by default: the first part of a piece (status 206) has its line, and the parts of the
+same piece that directly follow are counted. The count comes when another line is written, so the one
+of the last clip waits for the next request:
+
+```text
+GET /v1/stories/sample.youstory/blob/cabcdfd8 200 story.json
+GET /v1/stories/sample.youstory/blob/25d9ad6f 206 media/video/s001.mp4
+    + 429 more parts of media/video/s001.mp4
+GET /v1/stories/sample.youstory/blob/b5a32118 206 media/video/s002.mp4
+```
+
+With `YOUSTORY_LOG=all`, read once at start, every request has its line, and a part says which bytes
+were sent:
+
+```bash
+YOUSTORY_LOG=all npm run tauri dev
+```
+
+```text
+GET /v1/stories/sample.youstory/blob/25d9ad6f 206 media/video/s001.mp4 bytes 0-7
+```
 
 Every address belongs to a version of the API, so far only to `/v1`. One more address,
 `youstory://localhost/v1/app`, gives the app's name and version as JSON; the page does not ask for

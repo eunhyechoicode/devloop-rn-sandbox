@@ -46,8 +46,11 @@ pub(super) async fn serve_blob(listed: ListedFile, uri: Uri, headers: HeaderMap)
             return failure(StatusCode::NOT_FOUND, NOTHING_HERE);
         };
         let mut response = send_piece(&story.file, piece, headers.get(header::RANGE));
-        let logged = logged_piece(folder, sha256, piece);
-        response.extensions_mut().insert(logged);
+        // Only debug builds have a log.
+        if cfg!(debug_assertions) {
+            let logged = logged_piece(folder, sha256, piece);
+            response.extensions_mut().insert(logged);
+        }
         response
     })
 }
@@ -56,6 +59,7 @@ pub(super) async fn serve_blob(listed: ListedFile, uri: Uri, headers: HeaderMap)
 fn logged_piece(folder: &str, sha256: &str, piece: &Piece) -> LoggedPiece {
     let short_hash: String = sha256.chars().take(LOGGED_HASH_CHARACTERS).collect();
     LoggedPiece {
+        id: sha256.into(),
         address: format!("{V1}{folder}/{short_hash}"),
         name: piece.name.clone(),
     }

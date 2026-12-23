@@ -578,19 +578,39 @@ fn openings_at_the_same_time_get_the_same_answer() {
 
 // The test harness keeps stderr to itself, so a log test starts itself once more and reads it there.
 fn assert_log(test: &str, send_requests: impl FnOnce(), lines: &[String]) {
+    assert_log_in_form(None, test, send_requests, lines);
+}
+
+fn assert_log_in_form(
+    form: Option<&str>,
+    test: &str,
+    send_requests: impl FnOnce(),
+    lines: &[String],
+) {
+    let lines = if cfg!(debug_assertions) { lines } else { &[] };
+    let expected: String = lines.iter().map(|line| format!("{line}\n")).collect();
+    if let Some(log) = log_of(form, test, send_requests) {
+        assert_eq!(log, expected);
+    }
+}
+
+// None in the second run, which only sends the requests.
+fn log_of(form: Option<&str>, test: &str, send_requests: impl FnOnce()) -> Option<String> {
     const SECOND_RUN: &str = "TAURI_PLAYER_LOG_TEST";
     if env::var_os(SECOND_RUN).is_some() {
-        return send_requests();
+        send_requests();
+        return None;
     }
     let output = Command::new(env::current_exe().unwrap())
         .args(["--exact", "--nocapture"])
         .arg(format!("protocol::tests::{test}"))
         .env(SECOND_RUN, "1")
+        .env_remove("YOUSTORY_LOG")
+        .envs(form.map(|form| ("YOUSTORY_LOG", form)))
         .output()
         .unwrap();
-    let lines = if cfg!(debug_assertions) { lines } else { &[] };
-    let expected: String = lines.iter().map(|line| format!("{line}\n")).collect();
-    assert_eq!(String::from_utf8(output.stderr).unwrap(), expected);
+    assert!(output.status.success(), "{output:?}");
+    Some(String::from_utf8(output.stderr).unwrap())
 }
 
 #[test]
@@ -627,6 +647,7 @@ fn story_for_the_log() -> Youstory {
     for (hash, new_hash, name) in [
         ("15", "cabcdfd80123", "story.json"),
         ("5a", "25d9ad6f0123", "media/video/s001.mp4"),
+        ("0c", "25d9ad6f4567", "media/video/s002.mp4"),
         ("11", "ééééééééé", "é b\r\nGET /\u{1b}[2J.mp4"),
     ] {
         let mut piece = story.pieces.remove(hash).unwrap();
@@ -665,4 +686,170 @@ fn the_line_of_a_found_piece_has_a_short_hash_and_its_name() {
     let lines = requests.map(|(_, _, line)| format!("GET {STORY}/blob/{line}"));
     let test = "the_line_of_a_found_piece_has_a_short_hash_and_its_name";
     assert_log(test, send_requests, &lines);
+}
+
+// A path under /v1/stories/ in the story for the log, and the Range.
+type LogRequest = (&'static str, Option<&'static str>);
+
+const JSON: LogRequest = ("sample.youstory/blob/cabcdfd80123", None);
+const VIDEO: LogRequest = ("sample.youstory/blob/25d9ad6f0123", Some("bytes=0-1"));
+const VIDEO_416: LogRequest = ("sample.youstory/blob/25d9ad6f0123", Some("bytes=16-"));
+const VIDEO_RESPELLED: LogRequest = ("sample%2Eyoustory/blob/25d9ad6f0123", Some("bytes=2-3"));
+const SAME_SHORT_HASH: LogRequest = ("sample.youstory/blob/25d9ad6f4567", Some("bytes=0-1"));
+const ODD_NAME: LogRequest = ("sample.youstory/blob/ééééééééé", Some("bytes=0-1"));
+
+const JSON_LINE: &str = "GET /v1/stories/sample.youstory/blob/cabcdfd8 200 story.json";
+const VIDEO_LINE: &str = "GET /v1/stories/sample.youstory/blob/25d9ad6f 206 media/video/s001.mp4";
+const VIDEO_416_LINE: &str =
+    "GET /v1/stories/sample.youstory/blob/25d9ad6f 416 media/video/s001.mp4";
+const SAME_SHORT_HASH_LINE: &str =
+    "GET /v1/stories/sample.youstory/blob/25d9ad6f 206 media/video/s002.mp4";
+const ODD_NAME_LINE: &str =
+    r"GET /v1/stories/sample.youstory/blob/éééééééé 206 é b\r\nGET /\u{1b}[2J.mp4";
+
+fn app_for_the_log() -> App {
+    app(StoryFile::already_open(story_for_the_log()))
+}
+
+fn send_for_the_log(app: &App, (path, range): LogRequest) {
+    get(app, &format!("/v1/stories/{path}"), range);
+}
+
+#[test]
+fn the_short_log_counts_the_parts_that_directly_follow_the_first() {
+    // Each row is what one app is asked for, and its log.
+    let rows = [
+        (
+            vec![VIDEO, VIDEO, VIDEO_RESPELLED, VIDEO, JSON],
+            vec![
+                VIDEO_LINE,
+                "    + 3 more parts of media/video/s001.mp4",
+                JSON_LINE,
+            ],
+        ),
+        (
+            vec![VIDEO, VIDEO, VIDEO, VIDEO_416, VIDEO_416, VIDEO, JSON],
+            vec![
+                VIDEO_LINE,
+                "    + 2 more parts of media/video/s001.mp4",
+                VIDEO_416_LINE,
+                VIDEO_416_LINE,
+                VIDEO_LINE,
+                JSON_LINE,
+            ],
+        ),
+        (
+            vec![VIDEO, SAME_SHORT_HASH, VIDEO, SAME_SHORT_HASH],
+            vec![
+                VIDEO_LINE,
+                SAME_SHORT_HASH_LINE,
+                VIDEO_LINE,
+                SAME_SHORT_HASH_LINE,
+            ],
+        ),
+        (
+            vec![VIDEO, JSON, JSON],
+            vec![VIDEO_LINE, JSON_LINE, JSON_LINE],
+        ),
+        (
+            vec![ODD_NAME, ODD_NAME, VIDEO, VIDEO],
+            vec![
+                ODD_NAME_LINE,
+                r"    + 1 more part of é b\r\nGET /\u{1b}[2J.mp4",
+                VIDEO_LINE,
+            ],
+        ),
+    ];
+    let send_requests = || {
+        for (requests, _) in &rows {
+            let app = app_for_the_log();
+            for request in requests {
+                send_for_the_log(&app, *request);
+            }
+        }
+    };
+    let lines = rows.iter().flat_map(|(_, lines)| lines);
+    let lines: Vec<_> = lines.map(|line| line.to_string()).collect();
+    let test = "the_short_log_counts_the_parts_that_directly_follow_the_first";
+    assert_log(test, send_requests, &lines);
+}
+
+#[test]
+fn two_apps_do_not_share_a_count() {
+    let send_requests = || {
+        let (first, second) = (app_for_the_log(), app_for_the_log());
+        for app in [&first, &second, &first, &first] {
+            send_for_the_log(app, VIDEO);
+        }
+        for app in [&second, &first] {
+            send_for_the_log(app, JSON);
+        }
+    };
+    let count_line = "    + 2 more parts of media/video/s001.mp4";
+    let lines = [VIDEO_LINE, VIDEO_LINE, JSON_LINE, count_line, JSON_LINE].map(String::from);
+    assert_log("two_apps_do_not_share_a_count", send_requests, &lines);
+}
+
+#[test]
+fn the_full_log_has_every_request_and_the_bytes_of_every_part() {
+    let (path, _) = VIDEO;
+    let send_requests = || {
+        let app = app_for_the_log();
+        for range in ["bytes=0-7", "bytes=8-", "bytes=8-", "bytes=16-"] {
+            send_for_the_log(&app, (path, Some(range)));
+        }
+        send_for_the_log(&app, JSON);
+    };
+    let [first, second] = ["0-7", "8-15"].map(|bytes| format!("{VIDEO_LINE} bytes {bytes}"));
+    let lines = [
+        first,
+        second.clone(),
+        second,
+        VIDEO_416_LINE.into(),
+        JSON_LINE.into(),
+    ];
+    let test = "the_full_log_has_every_request_and_the_bytes_of_every_part";
+    assert_log_in_form(Some("all"), test, send_requests, &lines);
+}
+
+// Which lines come depends on the order of the threads, but not what they add up to.
+#[cfg(debug_assertions)]
+#[test]
+fn lines_and_counts_of_several_threads_add_up() {
+    const THREADS: usize = 4;
+    const ROUNDS: usize = 100;
+    let send_requests = || {
+        let app = app_for_the_log();
+        thread::scope(|scope| {
+            for _ in 0..THREADS {
+                scope.spawn(|| {
+                    for request in [VIDEO, VIDEO, VIDEO, VIDEO_416].repeat(ROUNDS) {
+                        send_for_the_log(&app, request);
+                    }
+                });
+            }
+        });
+        send_for_the_log(&app, JSON);
+    };
+    let test = "lines_and_counts_of_several_threads_add_up";
+    let Some(log) = log_of(None, test, send_requests) else {
+        return;
+    };
+    let (mut parts, mut failures, mut previous) = (0, 0, "");
+    for line in log.lines() {
+        match line {
+            VIDEO_LINE => parts += 1,
+            VIDEO_416_LINE => failures += 1,
+            JSON_LINE => {}
+            _ => {
+                assert_eq!(previous, VIDEO_LINE, "{line}");
+                let (count, _) = line["    + ".len()..].split_once(" more part").unwrap();
+                parts += count.parse::<usize>().unwrap();
+            }
+        }
+        previous = line;
+    }
+    assert_eq!(parts, THREADS * ROUNDS * 3);
+    assert_eq!(failures, THREADS * ROUNDS);
+    assert_eq!(previous, JSON_LINE);
 }
