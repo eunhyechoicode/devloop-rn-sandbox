@@ -13,6 +13,7 @@ use tauri::http::{HeaderMap, HeaderValue, Response, StatusCode, Uri, header};
 use utoipa::ToSchema;
 
 use crate::format::{ByteRange, Piece, Youstory};
+use crate::protocol::middleware::LoggedPiece;
 use crate::protocol::range::{MAX_BODY_SIZE, parse_range};
 use crate::protocol::response::{
     JSON_TYPE, RANGE_UNIT, bad_range, content_type, failure, finish, send_part, start,
@@ -21,6 +22,8 @@ use crate::protocol::{NOTHING_HERE, V1};
 use crate::story_file::StoryFile;
 
 const RANGE_REQUIRED: &str = "larger than 1 MiB: a Range is required";
+
+const LOGGED_HASH_CHARACTERS: usize = 8;
 
 #[derive(Serialize, ToSchema)]
 pub(super) struct StoryList {
@@ -179,12 +182,24 @@ pub(super) async fn serve_manifest(listed: ListedFile) -> Response<Body> {
 )]
 pub(super) async fn serve_blob(listed: ListedFile, uri: Uri, headers: HeaderMap) -> Response<Body> {
     listed.answer(|story| {
-        let sha256 = uri.path().rsplit('/').next();
-        match sha256.and_then(|sha256| story.pieces.get(sha256)) {
-            Some(piece) => send_piece(&story.file, piece, headers.get(header::RANGE)),
-            None => failure(StatusCode::NOT_FOUND, NOTHING_HERE),
-        }
+        let (folder, sha256) = uri.path().rsplit_once('/').unwrap_or_default();
+        let Some(piece) = story.pieces.get(sha256) else {
+            return failure(StatusCode::NOT_FOUND, NOTHING_HERE);
+        };
+        let mut response = send_piece(&story.file, piece, headers.get(header::RANGE));
+        let logged = logged_piece(folder, sha256, piece);
+        response.extensions_mut().insert(logged);
+        response
     })
+}
+
+// The address as it was asked for, but with a short hash. The router took the version off the path.
+fn logged_piece(folder: &str, sha256: &str, piece: &Piece) -> LoggedPiece {
+    let short_hash: String = sha256.chars().take(LOGGED_HASH_CHARACTERS).collect();
+    LoggedPiece {
+        address: format!("{V1}{folder}/{short_hash}"),
+        name: piece.name.clone(),
+    }
 }
 
 fn send_piece(file: &File, piece: &Piece, range: Option<&HeaderValue>) -> Response<Vec<u8>> {

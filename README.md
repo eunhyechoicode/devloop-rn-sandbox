@@ -236,6 +236,9 @@ each request to stderr (debug builds only), lets the page read every answer
 and called directly, without axum's server, and the answer is made on the thread that received the
 request.
 
+A line of that log is the method, the address and the status; for a piece that was found, the address
+ends with only the first 8 characters of the hash, and the piece's name follows the status.
+
 Every address belongs to a version of the API, so far only to `/v1`. One more address,
 `youstory://localhost/v1/app`, gives the app's name and version as JSON; the page does not ask for
 it. New code goes into `src-tauri/src/protocol/`:

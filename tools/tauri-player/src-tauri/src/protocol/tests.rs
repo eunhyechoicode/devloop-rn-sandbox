@@ -576,26 +576,93 @@ fn openings_at_the_same_time_get_the_same_answer() {
     });
 }
 
-// The test harness keeps stderr to itself, so this test starts itself once more and reads it there.
-#[test]
-fn a_debug_build_writes_one_line_for_each_request() {
+// The test harness keeps stderr to itself, so a log test starts itself once more and reads it there.
+fn assert_log(test: &str, send_requests: impl FnOnce(), lines: &[String]) {
     const SECOND_RUN: &str = "TAURI_PLAYER_LOG_TEST";
     if env::var_os(SECOND_RUN).is_some() {
-        let app = sample_app();
-        get(&app, "/v1/app?a=1", None);
-        get(&app, "/v1/stories/sample%2Eyoustory/blob/%35a", None);
-        send(&app, Method::HEAD, "/v1/stories", None);
-        return;
+        return send_requests();
     }
     let output = Command::new(env::current_exe().unwrap())
         .args(["--exact", "--nocapture"])
-        .arg("protocol::tests::a_debug_build_writes_one_line_for_each_request")
+        .arg(format!("protocol::tests::{test}"))
         .env(SECOND_RUN, "1")
         .output()
         .unwrap();
-    let lines = "GET /v1/app 200\n\
-        GET /v1/stories/sample%2Eyoustory/blob/%35a 404\n\
-        HEAD /v1/stories 405\n";
-    let expected = if cfg!(debug_assertions) { lines } else { "" };
+    let lines = if cfg!(debug_assertions) { lines } else { &[] };
+    let expected: String = lines.iter().map(|line| format!("{line}\n")).collect();
     assert_eq!(String::from_utf8(output.stderr).unwrap(), expected);
+}
+
+#[test]
+fn a_debug_build_writes_one_line_for_each_request() {
+    let requests = [
+        ("GET", "/v1/app?a=1", 200),
+        ("GET", "/v1/stories", 200),
+        ("GET", "/v1/stories/sample.youstory", 200),
+        ("GET", "/v1/stories/sample.youstory/manifest.json", 200),
+        ("GET", "/v1/stories/sample%2Eyoustory/blob/%35a", 404),
+        ("GET", "/v1/stories/sample.youstory/blob/0123456789", 404),
+        ("GET", "/nothing/here", 404),
+        ("HEAD", "/v1/stories", 405),
+        ("HEAD", "/v1/stories/sample.youstory/blob/5a", 405),
+    ];
+    let send_requests = || {
+        let app = sample_app();
+        for (method, path, _) in requests {
+            send(&app, method.parse().unwrap(), path, None);
+        }
+    };
+    let lines = requests.map(|(method, path, status)| {
+        let path = path.trim_end_matches("?a=1");
+        format!("{method} {path} {status}")
+    });
+    let test = "a_debug_build_writes_one_line_for_each_request";
+    assert_log(test, send_requests, &lines);
+}
+
+// The sample story with other hashes and names, and its last piece moved one byte past the end.
+fn story_for_the_log() -> Youstory {
+    let mut story = sample_story();
+    story.pieces.get_mut("1a").unwrap().range.offset += 1;
+    for (hash, new_hash, name) in [
+        ("15", "cabcdfd80123", "story.json"),
+        ("5a", "25d9ad6f0123", "media/video/s001.mp4"),
+        ("11", "ééééééééé", "é b\r\nGET /\u{1b}[2J.mp4"),
+    ] {
+        let mut piece = story.pieces.remove(hash).unwrap();
+        piece.name = name.into();
+        story.pieces.insert(new_hash.into(), piece);
+    }
+    story
+}
+
+#[test]
+fn the_line_of_a_found_piece_has_a_short_hash_and_its_name() {
+    let (json, video) = ("cabcdfd80123", "25d9ad6f0123");
+    let requests = [
+        (json, None, "cabcdfd8 200 story.json"),
+        (video, None, "25d9ad6f 200 media/video/s001.mp4"),
+        (
+            video,
+            Some("bytes=0-1"),
+            "25d9ad6f 206 media/video/s001.mp4",
+        ),
+        (
+            video,
+            Some("bytes=16-"),
+            "25d9ad6f 416 media/video/s001.mp4",
+        ),
+        ("1a", None, "1a 400 media/video/large.mp4"),
+        ("1a", Some("bytes=-4"), "1a 500 media/video/large.mp4"),
+        ("ééééééééé", None, r"éééééééé 200 é b\r\nGET /\u{1b}[2J.mp4"),
+    ];
+    let send_requests = || {
+        let app = app(StoryFile::already_open(story_for_the_log()));
+        for (hash, range, _) in requests {
+            get_in_story(&app, &format!("/blob/{hash}"), range);
+        }
+    };
+    let lines = requests.map(|(_, _, line)| format!("GET {STORY}/blob/{line}"));
+    let test = "the_line_of_a_found_piece_has_a_short_hash_and_its_name";
+    assert_log(test, send_requests, &lines);
 }
