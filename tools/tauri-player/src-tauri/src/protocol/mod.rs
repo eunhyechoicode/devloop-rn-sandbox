@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::body::{Body, to_bytes};
-use axum::middleware::{from_fn, from_fn_with_state, map_response};
+use axum::middleware::{from_fn, map_response};
 use futures_executor::block_on;
 use tauri::http::{Request, Response, StatusCode};
 use tower::util::BoxCloneSyncService;
@@ -25,7 +25,7 @@ use utoipa_axum::router::OpenApiRouter;
 
 use crate::story_file::StoryFile;
 
-use middleware::{RequestLog, allow_any_origin, log_request, only_get};
+use middleware::{allow_any_origin, log_request, only_get};
 use response::failure;
 
 /// The router inside its middleware. Built once; each request works on a cheap copy.
@@ -58,18 +58,12 @@ fn api_routes() -> OpenApiRouter<Arc<StoryFile>> {
     OpenApiRouter::with_openapi(ApiDocument::openapi()).nest(V1, v1::routes())
 }
 
-// Only debug builds have a log.
-fn with_middleware(router: Router) -> App {
-    with_middleware_and_log(router, cfg!(debug_assertions).then(RequestLog::chosen))
-}
-
 // A request passes the layers from the first to the last, its answer the other way round. They are
 // around the router, not in it: axum takes the text out of every answer to HEAD that its router
 // gives, and adds an Allow header when a known address is asked with another method.
-fn with_middleware_and_log(router: Router, log: Option<RequestLog>) -> App {
-    let log_layer = log.map(|log| from_fn_with_state(Arc::new(log), log_request));
+fn with_middleware(router: Router) -> App {
     let service = ServiceBuilder::new()
-        .option_layer(log_layer)
+        .option_layer(cfg!(debug_assertions).then(|| from_fn(log_request)))
         .layer(map_response(allow_any_origin))
         .layer(from_fn(only_get))
         .service(router);

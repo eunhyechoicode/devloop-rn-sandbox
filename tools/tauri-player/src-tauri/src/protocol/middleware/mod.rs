@@ -5,4 +5,4 @@ mod request_log;
 
 pub(super) use allow_origin::allow_any_origin;
 pub(super) use only_get::only_get;
-pub(super) use request_log::{LoggedPiece, RequestLog, log_request};
+pub(super) use request_log::{LoggedPiece, log_request};

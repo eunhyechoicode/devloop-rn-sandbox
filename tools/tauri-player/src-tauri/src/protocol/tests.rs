@@ -1,14 +1,20 @@
 use std::io::{self, Write};
 use std::process::Command;
-use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
+use std::sync::LazyLock;
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::{env, thread};
 
 use serde_json::{Value, json};
 use tauri::http::{HeaderName, Method, header};
+use tracing::Dispatch;
+use tracing::level_filters::LevelFilter;
+use tracing_subscriber::EnvFilter;
+use tracing_subscriber::util::SubscriberInitExt;
 
 use super::range::parse_range;
 use super::*;
 use crate::format::Youstory;
+use crate::logging;
 use crate::test_helpers::{SamplePiece, open_file_of, sample_manifest, with_sample_named};
 
 const MIB: usize = 1_048_576;
@@ -578,41 +584,27 @@ fn openings_at_the_same_time_get_the_same_answer() {
     });
 }
 
-// The test harness keeps stderr to itself, so a log test starts itself once more and reads it there.
-fn assert_log(test: &str, send_requests: impl FnOnce(), lines: &[String]) {
-    assert_log_in_form(None, test, send_requests, lines);
-}
-
-fn assert_log_in_form(
-    form: Option<&str>,
-    test: &str,
-    send_requests: impl FnOnce(),
-    lines: &[String],
-) {
-    let lines = if cfg!(debug_assertions) { lines } else { &[] };
-    let expected: String = lines.iter().map(|line| format!("{line}\n")).collect();
-    if let Some(log) = log_of(form, test, send_requests) {
-        assert_eq!(log, expected);
-    }
-}
-
-// None in the second run, which only sends the requests.
-fn log_of(form: Option<&str>, test: &str, send_requests: impl FnOnce()) -> Option<String> {
+// Checks what the app's own log writes to stderr, with this RUST_LOG. The process has one such log,
+// so the test starts itself once more and has it there.
+fn assert_log(rust_log: Option<&str>, test: &str, send_requests: impl FnOnce(), lines: &[String]) {
     const SECOND_RUN: &str = "TAURI_PLAYER_LOG_TEST";
     if env::var_os(SECOND_RUN).is_some() {
-        send_requests();
-        return None;
+        let log_guard = logging::start();
+        assert_eq!(log_guard.is_some(), cfg!(debug_assertions));
+        return send_requests();
     }
     let output = Command::new(env::current_exe().unwrap())
         .args(["--exact", "--nocapture"])
         .arg(format!("protocol::tests::{test}"))
         .env(SECOND_RUN, "1")
-        .env_remove("YOUSTORY_LOG")
-        .envs(form.map(|form| ("YOUSTORY_LOG", form)))
+        .env_remove("RUST_LOG")
+        .envs(rust_log.map(|value| ("RUST_LOG", value)))
         .output()
         .unwrap();
     assert!(output.status.success(), "{output:?}");
-    Some(String::from_utf8(output.stderr).unwrap())
+    let lines = if cfg!(debug_assertions) { lines } else { &[] };
+    let expected: String = lines.iter().map(|line| format!("{line}\n")).collect();
+    assert_eq!(String::from_utf8(output.stderr).unwrap(), expected);
 }
 
 #[test]
@@ -636,10 +628,10 @@ fn a_debug_build_writes_one_line_for_each_request() {
     };
     let lines = requests.map(|(method, path, status)| {
         let path = path.trim_end_matches("?a=1");
-        format!("{method} {path} {status}")
+        format!("DEBUG {method} {path} {status}")
     });
     let test = "a_debug_build_writes_one_line_for_each_request";
-    assert_log(test, send_requests, &lines);
+    assert_log(None, test, send_requests, &lines);
 }
 
 // The sample story with other hashes and names, and its last piece moved one byte past the end.
@@ -649,7 +641,6 @@ fn story_for_the_log() -> Youstory {
     for (hash, new_hash, name) in [
         ("15", "cabcdfd80123", "story.json"),
         ("5a", "25d9ad6f0123", "media/video/s001.mp4"),
-        ("0c", "25d9ad6f4567", "media/video/s002.mp4"),
         ("11", "ééééééééé", "é b\r\nGET /\u{1b}[2J.mp4"),
     ] {
         let mut piece = story.pieces.remove(hash).unwrap();
@@ -668,7 +659,7 @@ fn the_line_of_a_found_piece_has_a_short_hash_and_its_name() {
         (
             video,
             Some("bytes=0-1"),
-            "25d9ad6f 206 media/video/s001.mp4",
+            "25d9ad6f 206 media/video/s001.mp4 bytes 0-1",
         ),
         (
             video,
@@ -684,110 +675,36 @@ fn the_line_of_a_found_piece_has_a_short_hash_and_its_name() {
         for (hash, range, _) in requests {
             get_in_story(&app, &format!("/blob/{hash}"), range);
         }
+        // A later part has no line, unless RUST_LOG asks for it.
+        get_in_story(&app, &format!("/blob/{video}"), Some("bytes=8-"));
     };
-    let lines = requests.map(|(_, _, line)| format!("GET {STORY}/blob/{line}"));
+    let lines = requests.map(|(_, _, line)| format!("DEBUG GET {STORY}/blob/{line}"));
     let test = "the_line_of_a_found_piece_has_a_short_hash_and_its_name";
-    assert_log(test, send_requests, &lines);
-}
-
-// A path under /v1/stories/ in the story for the log, and the Range.
-type LogRequest = (&'static str, Option<&'static str>);
-
-const JSON: LogRequest = ("sample.youstory/blob/cabcdfd80123", None);
-const VIDEO: LogRequest = ("sample.youstory/blob/25d9ad6f0123", Some("bytes=0-1"));
-const VIDEO_416: LogRequest = ("sample.youstory/blob/25d9ad6f0123", Some("bytes=16-"));
-const VIDEO_RESPELLED: LogRequest = ("sample%2Eyoustory/blob/25d9ad6f0123", Some("bytes=2-3"));
-const SAME_SHORT_HASH: LogRequest = ("sample.youstory/blob/25d9ad6f4567", Some("bytes=0-1"));
-const ODD_NAME: LogRequest = ("sample.youstory/blob/ééééééééé", Some("bytes=0-1"));
-
-const JSON_LINE: &str = "GET /v1/stories/sample.youstory/blob/cabcdfd8 200 story.json";
-const VIDEO_LINE: &str = "GET /v1/stories/sample.youstory/blob/25d9ad6f 206 media/video/s001.mp4";
-const VIDEO_416_LINE: &str =
-    "GET /v1/stories/sample.youstory/blob/25d9ad6f 416 media/video/s001.mp4";
-const SAME_SHORT_HASH_LINE: &str =
-    "GET /v1/stories/sample.youstory/blob/25d9ad6f 206 media/video/s002.mp4";
-const ODD_NAME_LINE: &str =
-    r"GET /v1/stories/sample.youstory/blob/éééééééé 206 é b\r\nGET /\u{1b}[2J.mp4";
-
-fn app_for_the_log() -> App {
-    app(StoryFile::already_open(story_for_the_log()))
-}
-
-fn send_for_the_log(app: &App, (path, range): LogRequest) {
-    get(app, &format!("/v1/stories/{path}"), range);
+    assert_log(None, test, send_requests, &lines);
 }
 
 #[test]
-fn the_short_log_counts_the_parts_that_directly_follow_the_first() {
-    // Each row is what one app is asked for, and its log.
-    let rows = [
-        (
-            vec![VIDEO, VIDEO, VIDEO_RESPELLED, VIDEO, JSON],
-            vec![
-                VIDEO_LINE,
-                "    + 3 more parts of media/video/s001.mp4",
-                JSON_LINE,
-            ],
-        ),
-        (
-            vec![VIDEO, VIDEO, VIDEO, VIDEO_416, VIDEO_416, VIDEO, JSON],
-            vec![
-                VIDEO_LINE,
-                "    + 2 more parts of media/video/s001.mp4",
-                VIDEO_416_LINE,
-                VIDEO_416_LINE,
-                VIDEO_LINE,
-                JSON_LINE,
-            ],
-        ),
-        (
-            vec![VIDEO, SAME_SHORT_HASH, VIDEO, SAME_SHORT_HASH],
-            vec![
-                VIDEO_LINE,
-                SAME_SHORT_HASH_LINE,
-                VIDEO_LINE,
-                SAME_SHORT_HASH_LINE,
-            ],
-        ),
-        (
-            vec![VIDEO, JSON, JSON],
-            vec![VIDEO_LINE, JSON_LINE, JSON_LINE],
-        ),
-        (
-            vec![ODD_NAME, ODD_NAME, VIDEO, VIDEO],
-            vec![
-                ODD_NAME_LINE,
-                r"    + 1 more part of é b\r\nGET /\u{1b}[2J.mp4",
-                VIDEO_LINE,
-            ],
-        ),
-    ];
+fn rust_log_chooses_the_levels_of_the_app() {
     let send_requests = || {
-        for (requests, _) in &rows {
-            let app = app_for_the_log();
-            for request in requests {
-                send_for_the_log(&app, *request);
-            }
-        }
+        get_in_story(&sample_app(), "/blob/5a", Some("bytes=8-"));
     };
-    let lines = rows.iter().flat_map(|(_, lines)| lines);
-    let lines: Vec<_> = lines.map(|line| line.to_string()).collect();
-    let test = "the_short_log_counts_the_parts_that_directly_follow_the_first";
-    assert_log(test, send_requests, &lines);
+    let line = format!("TRACE GET {STORY}/blob/5a 206 media/video/small.mp4 bytes 8-15");
+    let test = "rust_log_chooses_the_levels_of_the_app";
+    assert_log(Some("trace"), test, send_requests, &[line]);
 }
 
-// Accepts no text while the other end of the gate exists, then hands every text on.
+// Accepts no line while the other end of the gate exists, then hands every line on.
 struct GatedOutput {
     gate: Receiver<()>,
-    texts: Sender<String>,
+    lines: Sender<String>,
 }
 
 impl Write for GatedOutput {
-    fn write(&mut self, text: &[u8]) -> io::Result<usize> {
+    fn write(&mut self, line: &[u8]) -> io::Result<usize> {
         // Nothing is ever sent through the gate, so this waits until its other end is dropped.
         let _ = self.gate.recv();
-        let _ = self.texts.send(String::from_utf8(text.into()).unwrap());
-        Ok(text.len())
+        let _ = self.lines.send(String::from_utf8(line.into()).unwrap());
+        Ok(line.len())
     }
 
     fn flush(&mut self) -> io::Result<()> {
@@ -795,117 +712,106 @@ impl Write for GatedOutput {
     }
 }
 
-// The app, the end of the gate that keeps it closed, and what the log has written.
-fn app_with_gated_log() -> (App, Sender<()>, Receiver<String>) {
+// The lines that this thread's requests give. The output accepts none before all are answered.
+fn log_of(filter: &str, send_requests: impl FnOnce()) -> Vec<String> {
+    // While there is only one subscriber, the thread that comes first to an event decides for all
+    // threads whether it is wanted. The other tests have none and would say no, so there is always
+    // this second one.
+    static WANTS_NOTHING: LazyLock<Dispatch> = LazyLock::new(|| {
+        let subscriber = tracing_subscriber::fmt().with_max_level(LevelFilter::OFF);
+        Dispatch::new(subscriber.finish())
+    });
+    LazyLock::force(&WANTS_NOTHING);
     let (closed_gate, gate) = channel();
-    let (texts, written) = channel();
-    let log = RequestLog::start(false, GatedOutput { gate, texts });
-    let router = router(Arc::new(StoryFile::already_open(story_for_the_log())));
-    let app = with_middleware_and_log(router, Some(log));
-    (app, closed_gate, written)
-}
-
-#[test]
-fn requests_are_answered_while_the_log_cannot_be_written() {
-    let (app, closed_gate, written) = app_with_gated_log();
-    let paths: Vec<_> = (0..1000).map(|number| format!("/{number}")).collect();
-    for path in &paths {
-        assert_fails(&get(&app, path, None), 404, NOTHING);
-    }
-    assert_eq!(written.try_recv(), Err(TryRecvError::Empty));
+    let (lines, written) = channel();
+    let output = GatedOutput { gate, lines };
+    let (subscriber, log_guard) = logging::subscriber(output, EnvFilter::new(filter));
+    let this_thread_logs = subscriber.set_default();
+    send_requests();
+    drop(this_thread_logs);
     drop(closed_gate);
-    // The app ends when everything in the queue is written.
-    drop(app);
-    let lines: Vec<_> = paths
-        .iter()
-        .map(|path| format!("GET {path} 404\n"))
-        .collect();
-    assert_eq!(written.try_iter().collect::<Vec<_>>(), lines);
+    // The writing thread ends after the last line and drops the output, which ends the lines here.
+    drop(log_guard);
+    written.iter().collect()
 }
 
-#[cfg(debug_assertions)]
 #[test]
-fn two_apps_do_not_share_a_count() {
-    let (first, first_gate, first_log) = app_with_gated_log();
-    let (second, second_gate, second_log) = app_with_gated_log();
-    drop((first_gate, second_gate));
-    let (video_line, json_line) = (format!("{VIDEO_LINE}\n"), format!("{JSON_LINE}\n"));
-    send_for_the_log(&first, VIDEO);
-    // From here on the first app has a run that the second could take over.
-    assert_eq!(first_log.recv().unwrap(), video_line);
-    send_for_the_log(&second, VIDEO);
-    send_for_the_log(&second, JSON);
-    assert_eq!(second_log.recv().unwrap(), video_line);
-    assert_eq!(second_log.recv().unwrap(), json_line);
-    send_for_the_log(&first, VIDEO);
-    send_for_the_log(&first, JSON);
-    let count_line = "    + 1 more part of media/video/s001.mp4\n";
+fn a_later_part_is_only_logged_at_trace() {
+    let video = "25d9ad6f0123";
+    let requests = [
+        (
+            video,
+            Some("bytes=0-1"),
+            "DEBUG",
+            "25d9ad6f 206 media/video/s001.mp4 bytes 0-1",
+        ),
+        (
+            video,
+            Some("bytes=8-"),
+            "TRACE",
+            "25d9ad6f 206 media/video/s001.mp4 bytes 8-15",
+        ),
+        (
+            video,
+            Some("bytes=1-1"),
+            "TRACE",
+            "25d9ad6f 206 media/video/s001.mp4 bytes 1-1",
+        ),
+        (
+            video,
+            Some("bytes=16-"),
+            "DEBUG",
+            "25d9ad6f 416 media/video/s001.mp4",
+        ),
+        (
+            "1a",
+            Some("bytes=-4"),
+            "DEBUG",
+            "1a 500 media/video/large.mp4",
+        ),
+        ("unknown", Some("bytes=8-"), "DEBUG", "unknown 404"),
+        (
+            video,
+            Some("bytes=0-"),
+            "DEBUG",
+            "25d9ad6f 206 media/video/s001.mp4 bytes 0-15",
+        ),
+    ];
+    let send_requests = || {
+        let app = app(StoryFile::already_open(story_for_the_log()));
+        for (hash, range, _, _) in requests {
+            get_in_story(&app, &format!("/blob/{hash}"), range);
+        }
+    };
+    let lines_of = |levels: &[&str]| -> Vec<_> {
+        let lines = requests
+            .iter()
+            .filter(|(_, _, level, _)| levels.contains(level));
+        lines
+            .map(|(_, _, level, line)| format!("{level} GET {STORY}/blob/{line}\n"))
+            .filter(|_| cfg!(debug_assertions))
+            .collect()
+    };
+    assert_eq!(log_of("debug", send_requests), lines_of(&["DEBUG"]));
     assert_eq!(
-        first_log.recv().unwrap(),
-        format!("{count_line}{json_line}")
+        log_of("trace", send_requests),
+        lines_of(&["DEBUG", "TRACE"])
     );
 }
 
 #[test]
-fn the_full_log_has_every_request_and_the_bytes_of_every_part() {
-    let (path, _) = VIDEO;
-    let send_requests = || {
-        let app = app_for_the_log();
-        for range in ["bytes=0-7", "bytes=8-", "bytes=8-", "bytes=16-"] {
-            send_for_the_log(&app, (path, Some(range)));
+fn requests_are_answered_while_the_log_accepts_no_line() {
+    let app = sample_app();
+    let paths: Vec<_> = (0..1000).map(|number| format!("/{number}")).collect();
+    let log = log_of("trace", || {
+        for path in &paths {
+            assert_fails(&get(&app, path, None), 404, NOTHING);
         }
-        send_for_the_log(&app, JSON);
-    };
-    let [first, second] = ["0-7", "8-15"].map(|bytes| format!("{VIDEO_LINE} bytes {bytes}"));
-    let lines = [
-        first,
-        second.clone(),
-        second,
-        VIDEO_416_LINE.into(),
-        JSON_LINE.into(),
-    ];
-    let test = "the_full_log_has_every_request_and_the_bytes_of_every_part";
-    assert_log_in_form(Some("all"), test, send_requests, &lines);
-}
-
-// Which lines come depends on the order of the threads, but not what they add up to.
-#[cfg(debug_assertions)]
-#[test]
-fn lines_and_counts_of_several_threads_add_up() {
-    const THREADS: usize = 4;
-    const ROUNDS: usize = 100;
-    let send_requests = || {
-        let app = app_for_the_log();
-        thread::scope(|scope| {
-            for _ in 0..THREADS {
-                scope.spawn(|| {
-                    for request in [VIDEO, VIDEO, VIDEO, VIDEO_416].repeat(ROUNDS) {
-                        send_for_the_log(&app, request);
-                    }
-                });
-            }
-        });
-        send_for_the_log(&app, JSON);
-    };
-    let test = "lines_and_counts_of_several_threads_add_up";
-    let Some(log) = log_of(None, test, send_requests) else {
-        return;
-    };
-    let (mut parts, mut failures, mut previous) = (0, 0, "");
-    for line in log.lines() {
-        match line {
-            VIDEO_LINE => parts += 1,
-            VIDEO_416_LINE => failures += 1,
-            JSON_LINE => {}
-            _ => {
-                assert_eq!(previous, VIDEO_LINE, "{line}");
-                let (count, _) = line["    + ".len()..].split_once(" more part").unwrap();
-                parts += count.parse::<usize>().unwrap();
-            }
-        }
-        previous = line;
-    }
-    assert_eq!(parts, THREADS * ROUNDS * 3);
-    assert_eq!(failures, THREADS * ROUNDS);
-    assert_eq!(previous, JSON_LINE);
+    });
+    // Far fewer than the library's queue holds, so it drops none.
+    let lines = paths.iter().filter(|_| cfg!(debug_assertions));
+    let lines: Vec<_> = lines
+        .map(|path| format!("DEBUG GET {path} 404\n"))
+        .collect();
+    assert_eq!(log, lines);
 }

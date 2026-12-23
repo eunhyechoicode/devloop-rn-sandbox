@@ -59,7 +59,6 @@ pub(super) async fn serve_blob(listed: ListedFile, uri: Uri, headers: HeaderMap)
 fn logged_piece(folder: &str, sha256: &str, piece: &Piece) -> LoggedPiece {
     let short_hash: String = sha256.chars().take(LOGGED_HASH_CHARACTERS).collect();
     LoggedPiece {
-        id: sha256.into(),
         address: format!("{V1}{folder}/{short_hash}"),
         name: piece.name.clone(),
     }
