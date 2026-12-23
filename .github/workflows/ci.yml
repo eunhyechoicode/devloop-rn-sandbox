@@ -53,11 +53,20 @@ jobs:
             libssl-dev \
             libayatana-appindicator3-dev \
             librsvg2-dev
-      # rustup comes with the ubuntu-latest runner image; .tool-versions says which Rust.
+      # mise reads .tool-versions and rustup reads rust-toolchain.toml: both must name the same Rust.
+      - run: |
+          mise_rust=$(awk '$1 == "rust" { print $2 }' .tool-versions)
+          rustup_rust=$(awk -F '"' '/^channel/ { print $2 }' rust-toolchain.toml)
+          if [ "$mise_rust" != "$rustup_rust" ]; then
+            echo "::error::Rust is '$mise_rust' in .tool-versions but '$rustup_rust' in rust-toolchain.toml: change both together"
+            exit 1
+          fi
+      # rustup comes with the ubuntu-latest runner image. Without a name it installs what
+      # rust-toolchain.toml asks for, so the cargo steps have nothing left to download.
       - id: rust
         run: |
           version=$(awk '$1 == "rust" { print $2 }' .tool-versions)
-          rustup toolchain install "$version" --profile minimal --no-self-update
+          rustup toolchain install --profile minimal --no-self-update
           rustup default "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - run: rustc --version && cargo --version
