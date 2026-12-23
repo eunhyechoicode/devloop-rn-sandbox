@@ -1,4 +1,6 @@
-use tauri::http::HeaderName;
+use std::thread;
+
+use tauri::http::{HeaderName, header};
 
 use super::range::parse_range;
 use super::*;
@@ -32,23 +34,27 @@ fn sample_story() -> Youstory {
     open_file_of(&pieces.map(|(name, sha256, text)| SamplePiece { name, sha256, text }))
 }
 
+fn sample_router() -> Router {
+    router(sample_story())
+}
+
 // Checks what holds for every answer, then returns it.
-fn send(story: &Youstory, method: Method, path: &str, range: Option<&str>) -> Response<Vec<u8>> {
+fn send(router: &Router, method: Method, path: &str, range: Option<&str>) -> Response<Vec<u8>> {
     let mut request = Request::builder()
         .method(method)
         .uri(format!("youstory://localhost{path}"));
     if let Some(range) = range {
         request = request.header(header::RANGE, range);
     }
-    let response = answer(&request.body(Vec::new()).unwrap(), story);
+    let response = answer(router, request.body(Vec::new()).unwrap());
     assert_eq!(value(&response, header::ACCESS_CONTROL_ALLOW_ORIGIN), "*");
     let length = response.body().len().to_string();
     assert_eq!(value(&response, header::CONTENT_LENGTH), length);
     response
 }
 
-fn get(story: &Youstory, path: &str, range: Option<&str>) -> Response<Vec<u8>> {
-    send(story, Method::GET, path, range)
+fn get(router: &Router, path: &str, range: Option<&str>) -> Response<Vec<u8>> {
+    send(router, Method::GET, path, range)
 }
 
 fn value(response: &Response<Vec<u8>>, name: HeaderName) -> &str {
@@ -56,9 +62,17 @@ fn value(response: &Response<Vec<u8>>, name: HeaderName) -> &str {
     found.map_or("(none)", |found| found.to_str().unwrap())
 }
 
+// The text and the three headers of an error, and nothing that axum would add.
+fn assert_fails(response: &Response<Vec<u8>>, status: u16, text: &str) {
+    assert_eq!(response.status(), status);
+    assert_eq!(response.body(), text.as_bytes());
+    assert_eq!(value(response, header::CONTENT_TYPE), "text/plain");
+    assert_eq!(response.headers().len(), 3, "{:?}", response.headers());
+}
+
 #[test]
 fn one_range_gives_exactly_its_bytes_and_says_which() {
-    let story = sample_story();
+    let router = sample_router();
     let large_text = numbered_text(LARGE_SIZE);
     let (small, large) = (("/b/5a", SMALL_TEXT), ("/b/1a", large_text.as_str()));
     for ((path, text), range, first, last) in [
@@ -80,7 +94,7 @@ fn one_range_gives_exactly_its_bytes_and_says_which() {
         (large, "bytes=5-1048581", 5, MIB + 4),
         (large, "bytes=-1048577", 999, MIB + 998),
     ] {
-        let response = get(&story, path, Some(range));
+        let response = get(&router, path, Some(range));
         assert_eq!(response.status(), 206, "{range}");
         assert!(*response.body() == text.as_bytes()[first..=last], "{range}");
         let content_range = format!("bytes {first}-{last}/{}", text.len());
@@ -92,7 +106,7 @@ fn one_range_gives_exactly_its_bytes_and_says_which() {
 
 #[test]
 fn a_bad_range_is_416_with_the_size_of_the_piece() {
-    let story = sample_story();
+    let router = sample_router();
     for (path, range, size) in [
         ("/b/5a", "bytes=16-", 16),
         ("/b/5a", "bytes=16-20", 16),
@@ -110,7 +124,7 @@ fn a_bad_range_is_416_with_the_size_of_the_piece() {
         ("/b/5a", "items=0-1", 16),
         ("/b/5a", "", 16),
     ] {
-        let response = get(&story, path, Some(range));
+        let response = get(&router, path, Some(range));
         assert_eq!(response.status(), 416, "{range}");
         let content_range = format!("bytes */{size}");
         assert_eq!(value(&response, header::CONTENT_RANGE), content_range);
@@ -127,7 +141,7 @@ fn a_range_at_the_largest_sizes_does_not_overflow() {
 
 #[test]
 fn without_a_range_a_body_of_at_most_1_mib_is_sent_whole() {
-    let mut story = sample_story();
+    let router = sample_router();
     let limit_text = numbered_text(MIB);
     for (path, content_type, text) in [
         ("/b/5a", "video/mp4", SMALL_TEXT),
@@ -136,19 +150,21 @@ fn without_a_range_a_body_of_at_most_1_mib_is_sent_whole() {
         ("/b/e0", "application/json", ""),
         ("/b/11", "video/mp4", &limit_text),
     ] {
-        let response = get(&story, path, None);
+        let response = get(&router, path, None);
         assert_eq!(response.status(), 200, "{path}");
         assert!(response.body() == text.as_bytes(), "{path}");
         assert_eq!(value(&response, header::CONTENT_TYPE), content_type);
         assert_eq!(value(&response, header::CONTENT_RANGE), "(none)");
     }
     let limit_manifest = limit_text.into_bytes();
-    for manifest in [story.manifest.clone(), limit_manifest] {
-        story.manifest = manifest;
+    for manifest in [sample_story().manifest, limit_manifest] {
+        let mut story = sample_story();
+        story.manifest = manifest.clone();
+        let router = super::router(story);
         for range in [None, Some("bytes=0-1")] {
-            let response = get(&story, "/m/current", range);
+            let response = get(&router, "/m/current", range);
             assert_eq!(response.status(), 200);
-            assert!(*response.body() == story.manifest);
+            assert!(*response.body() == manifest);
             assert_eq!(value(&response, header::CONTENT_TYPE), "application/json");
         }
     }
@@ -158,8 +174,9 @@ fn without_a_range_a_body_of_at_most_1_mib_is_sent_whole() {
 fn without_a_range_a_larger_body_is_an_error_that_asks_for_one() {
     let mut story = sample_story();
     story.manifest = vec![b' '; MIB + 1];
+    let router = router(story);
     for path in ["/b/1a", "/m/current"] {
-        let response = get(&story, path, None);
+        let response = get(&router, path, None);
         assert_eq!(response.status(), 400, "{path}");
         assert_eq!(response.body(), b"larger than 1 MiB: a Range is required");
     }
@@ -167,7 +184,7 @@ fn without_a_range_a_larger_body_is_an_error_that_asks_for_one() {
 
 #[test]
 fn any_other_path_is_404() {
-    let story = sample_story();
+    let router = sample_router();
     for path in [
         "/",
         "/m",
@@ -178,16 +195,16 @@ fn any_other_path_is_404() {
         "/b/5a/",
         "/5a",
     ] {
-        assert_eq!(get(&story, path, None).status(), 404, "{path}");
+        assert_eq!(get(&router, path, None).status(), 404, "{path}");
     }
 }
 
 #[test]
 fn any_other_method_is_405() {
-    let story = sample_story();
+    let router = sample_router();
     for method in [Method::POST, Method::HEAD, Method::OPTIONS] {
         for path in ["/m/current", "/b/5a"] {
-            assert_eq!(send(&story, method.clone(), path, None).status(), 405);
+            assert_eq!(send(&router, method.clone(), path, None).status(), 405);
         }
     }
 }
@@ -197,7 +214,58 @@ fn a_read_that_comes_back_short_is_500() {
     let mut story = sample_story();
     // The last piece of the file, moved one byte past the end.
     story.pieces.get_mut("1a").unwrap().range.offset += 1;
-    let response = get(&story, "/b/1a", Some("bytes=-4"));
+    let router = router(story);
+    let response = get(&router, "/b/1a", Some("bytes=-4"));
     assert_eq!(response.status(), 500);
     assert_eq!(value(&response, header::CONTENT_RANGE), "(none)");
+}
+
+#[test]
+fn an_address_counts_as_it_was_sent() {
+    let router = sample_router();
+    // %35 is an escaped 5, %63 an escaped c. The last three are not escapes of UTF-8 text.
+    for path in [
+        "/b/%35a",
+        "/m/%63urrent",
+        "/m%2Fcurrent",
+        "/b/5a%2F",
+        "/b//5a",
+        "/b/5a/5a",
+        "/b/?5a",
+        "/b/%",
+        "/b/%zz",
+        "/b/%ff",
+    ] {
+        assert_fails(&get(&router, path, None), 404, "nothing at this address");
+    }
+    for (path, text) in [("/b/5a?a=1", SMALL_TEXT), ("/b/15?", JSON_TEXT)] {
+        let response = get(&router, path, None);
+        assert_eq!(response.status(), 200, "{path}");
+        assert_eq!(response.body(), text.as_bytes());
+    }
+    assert_eq!(get(&router, "/m/current?a=1", None).status(), 200);
+}
+
+#[test]
+fn another_method_gets_the_same_405_at_every_address() {
+    let router = sample_router();
+    for method in [
+        "HEAD", "POST", "PUT", "DELETE", "OPTIONS", "CONNECT", "OTHER",
+    ] {
+        for path in ["/m/current", "/b/5a", "/b/1a", "/b/5b", "/b/%ff", "/"] {
+            let method = Method::from_bytes(method.as_bytes()).unwrap();
+            let response = send(&router, method, path, Some("bytes=0-1"));
+            assert_fails(&response, 405, "only GET is answered");
+        }
+    }
+}
+
+#[test]
+fn the_thread_that_asks_makes_the_answer() {
+    let this_thread = || format!("{:?}", thread::current().id());
+    let handler = move || async move { this_thread() };
+    let router = sample_router().route("/thread", axum::routing::get(handler));
+    let request = Request::get("youstory://localhost/thread");
+    let response = answer(&router, request.body(Vec::new()).unwrap());
+    assert_eq!(response.body(), this_thread().as_bytes());
 }

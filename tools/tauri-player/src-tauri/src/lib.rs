@@ -16,7 +16,7 @@ pub fn run() {
     let story_file = StoryFile::open_chosen();
     tauri::Builder::default()
         // The synchronous registration: whoever receives a request also answers it (protocol/).
-        .register_uri_scheme_protocol(SCHEME, move |_context, request| story_file.answer(&request))
+        .register_uri_scheme_protocol(SCHEME, move |_context, request| story_file.answer(request))
         .run(tauri::generate_context!())
         .expect("error while running the Tauri application");
 }
