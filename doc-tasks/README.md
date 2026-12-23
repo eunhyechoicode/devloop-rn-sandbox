@@ -38,3 +38,4 @@ report, and what the reviews found.
 | [DEV-108](DEV-108-generation-name-enum/README.md) | Refactoring survey 1/4: one enum for the generation names in langfuse-test | 1 | [#32](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/32) |
 | [DEV-109](DEV-109-split-player-tsx/README.md) | Refactoring survey 2/4: split Player.tsx into components and hooks | 2 | [#33](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/33) |
 | [DEV-110](DEV-110-split-compare-models/README.md) | Refactoring survey 3/4: split compare-models.ts by step | 1 | [#34](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/34) |
+| [DEV-111](DEV-111-split-video-judge/README.md) | Refactoring survey 4/4: split videoJudge.ts by role | 1 | [#35](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/35) |
