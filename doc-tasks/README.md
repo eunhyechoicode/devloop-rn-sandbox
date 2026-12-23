@@ -42,3 +42,4 @@ report, and what the reviews found.
 | [DEV-117](DEV-117-rust-toolchain/README.md) | Pin Rust for rustup too: add rust-toolchain.toml | 1 | [#37](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/37) |
 | [DEV-118](DEV-118-axum-router/README.md) | Tauri player: answer the app-internal address with an axum router, without a port | 2 | [#36](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/36) |
 | [DEV-121](DEV-121-middleware-v1/README.md) | Tauri player: middleware for every answer, and a /v1 router with one small API and its OpenAPI document | 2 | [#38](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/38) |
+| [DEV-125](DEV-125-get-check-no-version/README.md) | Tauri player: make the GET check independent of the API version, so that a /v2 needs no change in the middleware | 1 | [#39](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/39) |
