@@ -9,7 +9,7 @@ mod test_helpers;
 
 use story_file::StoryFile;
 
-// The page asks for youstory://localhost/v1/stories first (protocol/v1/stories.rs).
+// The page asks for youstory://localhost/v1/stories first (protocol/v1/stories/).
 const SCHEME: &str = "youstory";
 
 pub fn run() {
