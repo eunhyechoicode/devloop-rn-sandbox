@@ -12,6 +12,8 @@ local changes listed below.
   complete, and `.env` is written to `.env.tmp` and renamed only when every secret was
   generated (a failing `openssl` stops the script). If the clone has no `.env` but Langfuse
   data volumes exist, `up.sh` stops instead of writing new passwords for the old data.
+- `check-ports.sh`: the port check of `up.sh`, which runs it from its own folder. It reads the
+  JSON of `docker compose config` with `jq` and starts, stops and writes nothing.
 - `down.sh`: stops the stack and keeps the data. `down.sh --volumes` also deletes the data.
 - `status.sh`: shows containers, the health endpoint and recent web/worker logs (read-only).
   Log lines that mention secrets are dropped and passwords in URLs are shown as `***`.
@@ -46,15 +48,18 @@ notes, or delete the data (`down.sh --volumes`) and the clone and install again.
 Changes compared with the upstream Docker Compose setup:
 
 - Every published port is bound to `127.0.0.1` (web `3000`, MinIO `9090`, AI Gateway `3031`;
-  the others are already local in the upstream file). `up.sh` fails if any port is not.
+  the others are already local in the upstream file). `up.sh` stops before it starts anything
+  if a port is not, if a port has no single port number, if there are no ports, or if the check
+  cannot be made (for example without `jq`).
 - Compose runs in a clean environment (`env -i`), because the shell's `LANGFUSE_*`
   variables would otherwise override `.env`.
 
 ## Requirements
 
-Docker with Compose v2, git, openssl, curl, found in the fixed `PATH` above (Docker Desktop
-links `docker` into `/usr/local/bin`). The account that runs the scripts must be able to use
-the Docker daemon (for example the account that runs Docker Desktop on a shared Mac).
+Docker with Compose v2, git, openssl, curl and jq, found in the fixed `PATH` above (Docker Desktop
+links `docker` into `/usr/local/bin`; recent macOS has `jq` in `/usr/bin`). The account that runs
+the scripts must be able to use the Docker daemon (for example the account that runs Docker
+Desktop on a shared Mac).
 
 ## Usage
 
@@ -79,7 +84,8 @@ be able to start, stop and inspect Langfuse. Replace both with your own account 
 
 When Docker Desktop runs under `docker-user`, only `docker-user` can talk to Docker. To let `dev-user`
 start, stop and inspect Langfuse without any other `docker-user` rights, `docker-user` installs root-owned
-copies of the scripts and a narrow sudo rule:
+copies of the scripts and a narrow sudo rule. `check-ports.sh` is copied into the same folder with
+the same owner and rights, because `up.sh` runs it from there; it needs no sudo rule of its own:
 
 ```text
 # /etc/sudoers.d/langfuse  (no arguments allowed, so "down.sh --volumes" stays docker-user-only)
