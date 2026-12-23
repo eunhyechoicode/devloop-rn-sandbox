@@ -164,8 +164,12 @@ pub(super) async fn serve_manifest(listed: ListedFile) -> Response<Body> {
         ("sha256" = String, Path, description = "The piece's SHA-256 in the manifest"),
     ),
     responses(
-        (status = OK, body = [u8], description = "The whole piece"),
-        (status = PARTIAL_CONTENT, body = [u8], description = "At most 1 MiB of the Range"),
+        (status = OK, content(("application/octet-stream")), description = "The whole piece"),
+        (
+            status = PARTIAL_CONTENT,
+            content(("application/octet-stream")),
+            description = "At most 1 MiB of the Range",
+        ),
         (status = BAD_REQUEST, body = String, description = "Larger than 1 MiB, without a Range"),
         (status = NOT_FOUND, body = String, description = "No such name or piece"),
         (status = CONFLICT, body = String, description = "The file is not open yet"),

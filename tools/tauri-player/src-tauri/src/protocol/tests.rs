@@ -444,6 +444,12 @@ fn the_openapi_document_shows_the_parameters_and_answers_of_the_stories() {
         });
         assert_eq!(answers.collect::<Vec<_>>().join(", "), expected_answers);
     }
+    // Without a schema the content is raw bytes.
+    let piece = &document["paths"]["/v1/stories/{file}/blob/{sha256}"]["get"]["responses"];
+    for status in ["200", "206"] {
+        let expected = json!({ "application/octet-stream": {} });
+        assert_eq!(piece[status]["content"], expected, "{status}");
+    }
 }
 
 #[test]
