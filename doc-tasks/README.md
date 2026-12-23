@@ -35,3 +35,4 @@ report, and what the reviews found.
 | [DEV-99](DEV-99-split-format-rs/README.md) | Tauri player refactoring 1/2: split format.rs into one file per role | 1 | [#29](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/29) |
 | [DEV-100](DEV-100-split-protocol-rs/README.md) | Tauri player refactoring 2/2: split protocol.rs into routing, handlers, range, response and tests | 1 | [#30](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/30) |
 | [DEV-105](DEV-105-cargo-test-in-ci/README.md) | Run the Tauri player's cargo test in CI and correct comments that name old files | 2 | [#31](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/31) |
+| [DEV-108](DEV-108-generation-name-enum/README.md) | Refactoring survey 1/4: one enum for the generation names in langfuse-test | 1 | [#32](https://github.com/eunhyechoicode/devloop-rn-sandbox/pull/32) |
