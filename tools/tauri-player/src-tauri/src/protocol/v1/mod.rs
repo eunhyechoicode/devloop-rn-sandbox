@@ -1,0 +1,14 @@
+// Version 1 of the API. The router above adds the version to the addresses, so the paths in this
+// folder are written without it.
+mod app;
+
+use std::sync::Arc;
+
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
+
+use crate::story_file::StoryFile;
+
+pub(super) fn routes() -> OpenApiRouter<Arc<StoryFile>> {
+    OpenApiRouter::new().routes(routes!(app::describe_app))
+}

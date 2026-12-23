@@ -11,39 +11,53 @@ use super::response::{
     JSON_TYPE, RANGE_UNIT, bad_range, content_type, failure, finish, send_part, start,
 };
 use crate::format::{ByteRange, Piece, Youstory};
+use crate::story_file::StoryFile;
 
 const PIECE_PATH_START: &str = "/b/";
 
 const NOTHING_HERE: &str = "nothing at this address";
 const RANGE_REQUIRED: &str = "larger than 1 MiB: a Range is required";
 
-pub(super) async fn nothing_here() -> Response<Body> {
-    failure(StatusCode::NOT_FOUND, NOTHING_HERE).map(Body::from)
+// The answer from the opened file, or the reason why it could not be opened.
+pub(super) fn from_file(
+    file: &StoryFile,
+    answer: impl FnOnce(&Youstory) -> Response<Vec<u8>>,
+) -> Response<Body> {
+    let response = match file {
+        Ok(story) => answer(story),
+        Err(reason) => failure(StatusCode::INTERNAL_SERVER_ERROR, reason),
+    };
+    response.map(Body::from)
+}
+
+pub(super) async fn nothing_here(State(file): State<Arc<StoryFile>>) -> Response<Body> {
+    from_file(&file, |_story| failure(StatusCode::NOT_FOUND, NOTHING_HERE))
 }
 
 // Always the whole manifest or an error: a Range is ignored, so the page never gets partial JSON.
-pub(super) async fn serve_manifest(State(story): State<Arc<Youstory>>) -> Response<Body> {
-    let manifest = &story.manifest;
-    let response = if manifest.len() as u64 > MAX_BODY_SIZE {
-        failure(StatusCode::BAD_REQUEST, RANGE_REQUIRED)
-    } else {
+pub(super) async fn serve_manifest(State(file): State<Arc<StoryFile>>) -> Response<Body> {
+    from_file(&file, |Youstory { manifest, .. }| {
+        if manifest.len() as u64 > MAX_BODY_SIZE {
+            return failure(StatusCode::BAD_REQUEST, RANGE_REQUIRED);
+        }
         finish(start(StatusCode::OK, JSON_TYPE), manifest.to_vec())
-    };
-    response.map(Body::from)
+    })
 }
 
 // Takes the hash from the address as it was sent. axum's Path would decode escapes in it: another
 // spelling of a hash would then be found, and a broken escape would get an answer of axum's own.
 pub(super) async fn serve_blob(
-    State(story): State<Arc<Youstory>>,
+    State(file): State<Arc<StoryFile>>,
     uri: Uri,
     headers: HeaderMap,
 ) -> Response<Body> {
-    let sha256 = uri.path().strip_prefix(PIECE_PATH_START);
-    match sha256.and_then(|sha256| story.pieces.get(sha256)) {
-        Some(piece) => send_piece(&story.file, piece, headers.get(header::RANGE)).map(Body::from),
-        None => nothing_here().await,
-    }
+    from_file(&file, |story| {
+        let sha256 = uri.path().strip_prefix(PIECE_PATH_START);
+        match sha256.and_then(|sha256| story.pieces.get(sha256)) {
+            Some(piece) => send_piece(&story.file, piece, headers.get(header::RANGE)),
+            None => failure(StatusCode::NOT_FOUND, NOTHING_HERE),
+        }
+    })
 }
 
 fn send_piece(file: &File, piece: &Piece, range: Option<&HeaderValue>) -> Response<Vec<u8>> {
