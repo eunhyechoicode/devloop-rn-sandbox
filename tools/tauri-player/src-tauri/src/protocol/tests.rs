@@ -198,14 +198,15 @@ fn without_a_range_a_body_of_at_most_1_mib_is_sent_whole() {
 }
 
 #[test]
-fn without_a_range_a_larger_body_is_an_error_that_asks_for_one() {
+fn without_a_range_a_larger_body_is_an_error() {
     let mut story = sample_story();
     story.manifest = vec![b' '; MIB + 1];
     let app = app(StoryFile::already_open(story));
-    for path in ["/blob/1a", "/manifest.json"] {
-        let response = get_in_story(&app, path, None);
-        assert_eq!(response.status(), 400, "{path}");
-        assert_eq!(response.body(), b"larger than 1 MiB: a Range is required");
+    for (path, text) in [
+        ("/blob/1a", "larger than 1 MiB: a Range is required"),
+        ("/manifest.json", "the manifest is larger than 1 MiB"),
+    ] {
+        assert_fails(&get_in_story(&app, path, None), 400, text);
     }
 }
 

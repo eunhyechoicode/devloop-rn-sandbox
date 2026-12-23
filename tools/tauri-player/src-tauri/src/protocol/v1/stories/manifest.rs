@@ -3,10 +3,11 @@ use axum::body::Body;
 use tauri::http::{Response, StatusCode};
 
 use super::listed_file::ListedFile;
-use super::pieces::RANGE_REQUIRED;
 use crate::format::Youstory;
 use crate::protocol::range::MAX_BODY_SIZE;
 use crate::protocol::response::{JSON_TYPE, failure, finish, start};
+
+const TOO_LARGE: &str = "the manifest is larger than 1 MiB";
 
 /// The manifest of the opened file.
 // Always the whole manifest or an error: a Range is ignored, so the page never gets partial JSON.
@@ -24,7 +25,7 @@ use crate::protocol::response::{JSON_TYPE, failure, finish, start};
 pub(super) async fn serve_manifest(listed: ListedFile) -> Response<Body> {
     listed.answer(|Youstory { manifest, .. }| {
         if manifest.len() as u64 > MAX_BODY_SIZE {
-            return failure(StatusCode::BAD_REQUEST, RANGE_REQUIRED);
+            return failure(StatusCode::BAD_REQUEST, TOO_LARGE);
         }
         finish(start(StatusCode::OK, JSON_TYPE), manifest.to_vec())
     })
