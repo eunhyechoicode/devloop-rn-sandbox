@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { loadStory, type LoadedStory } from './loadStory.ts';
-import { Player } from './Player.tsx';
+import { Player } from './player/Player.tsx';
 
 type PageState =
   | { status: 'loading' }
