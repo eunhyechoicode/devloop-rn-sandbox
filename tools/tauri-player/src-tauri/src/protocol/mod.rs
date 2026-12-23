@@ -1,9 +1,8 @@
-// The answers of the app-internal address: /m/current is the manifest, /b/<sha256> is one piece, and
-// /v1 is version 1 of the API. An axum router chooses the handler, and every answer passes the
-// middleware around it. The app calls both directly: there is no server and no port.
+// The answers of the app-internal address. Every address belongs to a version of the API, so far
+// only to /v1 (v1/). An axum router chooses the handler, and every answer passes the middleware
+// around it. The app calls both directly: there is no server and no port.
 // Each answer is made by the caller's own thread: on macOS, answering a cancelled request from
 // another thread can stop the app (wry issue 1822).
-mod handlers;
 mod middleware;
 mod range;
 mod response;
@@ -17,9 +16,8 @@ use std::sync::Arc;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::middleware::{from_fn, map_response};
-use axum::routing::get;
 use futures_executor::block_on;
-use tauri::http::{Request, Response};
+use tauri::http::{Request, Response, StatusCode};
 use tower::util::BoxCloneSyncService;
 use tower::{ServiceBuilder, ServiceExt};
 use utoipa::OpenApi;
@@ -27,13 +25,15 @@ use utoipa_axum::router::OpenApiRouter;
 
 use crate::story_file::StoryFile;
 
-use handlers::{nothing_here, serve_blob, serve_manifest};
 use middleware::{allow_any_origin, log_request, only_get};
+use response::failure;
 
 /// The router inside its middleware. Built once; each request works on a cheap copy.
 pub type App = BoxCloneSyncService<Request<Body>, Response<Body>, Infallible>;
 
 const V1: &str = "/v1";
+
+const NOTHING_HERE: &str = "nothing at this address";
 
 // The document takes its title and its version from the Cargo package.
 #[derive(OpenApi)]
@@ -44,16 +44,13 @@ pub fn app(file: StoryFile) -> App {
 }
 
 fn router(file: Arc<StoryFile>) -> Router {
-    file_routes()
-        .merge(api_routes())
+    Router::from(api_routes())
         .fallback(nothing_here)
         .with_state(file)
 }
 
-fn file_routes() -> Router<Arc<StoryFile>> {
-    Router::new()
-        .route("/m/current", get(serve_manifest))
-        .route("/b/{sha256}", get(serve_blob))
+async fn nothing_here() -> Response<Body> {
+    failure(StatusCode::NOT_FOUND, NOTHING_HERE).map(Body::from)
 }
 
 // Nested while the OpenAPI document is still attached, so that it shows the paths with the version.

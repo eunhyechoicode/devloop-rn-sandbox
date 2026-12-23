@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadStory } from './loadStory.ts';
 
-const MANIFEST_ADDRESS = 'youstory://localhost/m/current';
+const LIST_ADDRESS = 'youstory://localhost/v1/stories';
+const STORY_ADDRESS = 'youstory://localhost/v1/stories/sample.youstory';
+const MANIFEST_ADDRESS = `${STORY_ADDRESS}/manifest.json`;
 const SCENES = [
   { id: 's001', timeline: 'timeline/s001.json', next: [{ default: true, to: 's002' }] },
   { id: 's002', timeline: 'timeline/s002.json', next: [] },
@@ -32,13 +34,19 @@ const MANIFEST = { title: { en: 'Sample story' }, entry: 'story.json', blobs: BL
 
 type Answer = () => Response;
 const json = (value: unknown): Answer => () => new Response(JSON.stringify(value));
-const ANSWERS: Record<string, Answer> = {
-  [MANIFEST_ADDRESS]: json(MANIFEST),
-  'youstory://localhost/b/a0': json({ scenes: SCENES }),
-  'youstory://localhost/b/b1': json(TEXTS),
-  'youstory://localhost/b/c2': json(TIMELINE_1),
-  'youstory://localhost/b/d3': json(TIMELINE_2),
+const answersFor = (file: string, escaped: string): Record<string, Answer> => {
+  const address = `${LIST_ADDRESS}/${escaped}`;
+  return {
+    [LIST_ADDRESS]: json({ stories: [file] }),
+    [address]: json({ file, manifest: `/v1/stories/${escaped}/manifest.json` }),
+    [`${address}/manifest.json`]: json(MANIFEST),
+    [`${address}/blob/a0`]: json({ scenes: SCENES }),
+    [`${address}/blob/b1`]: json(TEXTS),
+    [`${address}/blob/c2`]: json(TIMELINE_1),
+    [`${address}/blob/d3`]: json(TIMELINE_2),
+  };
 };
+const ANSWERS = answersFor('sample.youstory', 'sample.youstory');
 
 // Loads the story with some of the answers replaced.
 const load = (changed: Record<string, Answer> = {}) => {
@@ -57,21 +65,78 @@ test('everything that the player needs is loaded', async () => {
     timelines: { s001: TIMELINE_1, s002: TIMELINE_2 },
     texts: TEXTS,
     videoAddresses: {
-      'media/video/s001.mp4': 'youstory://localhost/b/e4',
-      'media/video/s002.mp4': 'youstory://localhost/b/f5',
+      'media/video/s001.mp4': `${STORY_ADDRESS}/blob/e4`,
+      'media/video/s002.mp4': `${STORY_ADDRESS}/blob/f5`,
     },
   });
 });
 
+test('the list, the opening, the manifest and the pieces are asked for in this order', async () => {
+  const asked: string[] = [];
+  const fakeFetch = async (address: unknown) => {
+    asked.push(String(address));
+    return ANSWERS[String(address)]();
+  };
+  await loadStory(fakeFetch, new AbortController().signal);
+  assert.deepEqual(asked, [
+    LIST_ADDRESS,
+    STORY_ADDRESS,
+    MANIFEST_ADDRESS,
+    ...['a0', 'b1', 'c2', 'd3'].map((sha256) => `${STORY_ADDRESS}/blob/${sha256}`),
+  ]);
+});
+
+test('the first file of the list is opened by its escaped name', async () => {
+  for (const [file, escaped] of [
+    ['a b.youstory', 'a%20b.youstory'],
+    ['100%.youstory', '100%25.youstory'],
+    ['ü?#&+.youstory', '%C3%BC%3F%23%26%2B.youstory'],
+  ]) {
+    const story = await load({
+      ...answersFor(file, escaped),
+      [LIST_ADDRESS]: json({ stories: [file, 'sample.youstory'] }),
+    });
+    const video = story.videoAddresses['media/video/s001.mp4'];
+    assert.equal(video, `${LIST_ADDRESS}/${escaped}/blob/e4`);
+  }
+});
+
+test('the manifest is asked for at the address that the opening gives', async () => {
+  await assertFails(
+    {
+      [STORY_ADDRESS]: json({ file: 'sample.youstory', manifest: '/elsewhere/manifest.json' }),
+      'youstory://localhost/elsewhere/manifest.json': () => new Response('gone', { status: 404 }),
+    },
+    'Cannot load manifest.json: status 404, gone',
+  );
+});
+
 test('a status that is not 2xx gives the piece, the status and the reason', async () => {
   await assertFails(
-    { [MANIFEST_ADDRESS]: () => new Response('cannot open the file', { status: 500 }) },
-    'Cannot load manifest.json: status 500, cannot open the file',
+    { [LIST_ADDRESS]: () => new Response('nothing here', { status: 404 }) },
+    'Cannot load the list of stories: status 404, nothing here',
   );
   await assertFails(
-    { 'youstory://localhost/b/d3': () => new Response('nothing here', { status: 404 }) },
+    { [STORY_ADDRESS]: () => new Response('cannot open the file', { status: 500 }) },
+    'Cannot load sample.youstory: status 500, cannot open the file',
+  );
+  await assertFails(
+    { [MANIFEST_ADDRESS]: () => new Response('not open yet', { status: 409 }) },
+    'Cannot load manifest.json: status 409, not open yet',
+  );
+  await assertFails(
+    { [`${STORY_ADDRESS}/blob/d3`]: () => new Response('nothing here', { status: 404 }) },
     'Cannot load timeline/s002.json: status 404, nothing here',
   );
+});
+
+test('an empty list says that there is no file', async () => {
+  for (const list of [{ stories: [] }, {}]) {
+    await assertFails(
+      { [LIST_ADDRESS]: json(list) },
+      'Cannot use the list of stories: it has no file that can be opened',
+    );
+  }
 });
 
 test('a name that is not in blobs is named, for a loaded piece and for a video', async () => {
@@ -86,7 +151,7 @@ test('a name that is not in blobs is named, for a loaded piece and for a video',
 
 test('text that is not valid JSON names the piece', async () => {
   await assertFails(
-    { 'youstory://localhost/b/a0': () => new Response('{"scenes":') },
+    { [`${STORY_ADDRESS}/blob/a0`]: () => new Response('{"scenes":') },
     /^Cannot read story\.json: not valid JSON \(.+\)$/,
   );
 });
@@ -96,7 +161,7 @@ test('a rejected fetch gives the piece and its message', async () => {
     throw new TypeError('Load failed');
   };
   await assertFails(
-    { 'youstory://localhost/b/c2': reject },
+    { [`${STORY_ADDRESS}/blob/c2`]: reject },
     'Cannot load timeline/s001.json: Load failed',
   );
 });
@@ -107,20 +172,21 @@ const secondSceneWithout = (field: 'id' | 'timeline') => ({
 
 test('a field that is needed but absent is named', async () => {
   for (const [address, value, message] of [
+    [STORY_ADDRESS, {}, 'sample.youstory: it has no manifest'],
     [MANIFEST_ADDRESS, { ...MANIFEST, title: undefined }, 'manifest.json: it has no title.en'],
     [MANIFEST_ADDRESS, { ...MANIFEST, entry: undefined }, 'manifest.json: it has no entry'],
     [MANIFEST_ADDRESS, { ...MANIFEST, blobs: undefined }, 'manifest.json: it has no blobs'],
-    ['youstory://localhost/b/a0', {}, 'story.json: it has no scenes'],
-    ['youstory://localhost/b/a0', { scenes: [] }, 'story.json: it has no scenes'],
-    ['youstory://localhost/b/a0', secondSceneWithout('id'), 'story.json: it has no scenes[1].id'],
+    [`${STORY_ADDRESS}/blob/a0`, {}, 'story.json: it has no scenes'],
+    [`${STORY_ADDRESS}/blob/a0`, { scenes: [] }, 'story.json: it has no scenes'],
+    [`${STORY_ADDRESS}/blob/a0`, secondSceneWithout('id'), 'story.json: it has no scenes[1].id'],
     [
-      'youstory://localhost/b/a0',
+      `${STORY_ADDRESS}/blob/a0`,
       secondSceneWithout('timeline'),
       'story.json: it has no scenes[1].timeline',
     ],
-    ['youstory://localhost/b/d3', {}, 'timeline/s002.json: it has no visual'],
+    [`${STORY_ADDRESS}/blob/d3`, {}, 'timeline/s002.json: it has no visual'],
     [
-      'youstory://localhost/b/d3',
+      `${STORY_ADDRESS}/blob/d3`,
       { visual: [TIMELINE_2.visual[0], { from: 0, to: 6 }] },
       'timeline/s002.json: it has no visual[1].video',
     ],

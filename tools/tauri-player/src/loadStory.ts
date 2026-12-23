@@ -1,11 +1,12 @@
-// Loads what the page needs to play the story from the app-internal address (see protocol/mod.rs in
-// ../src-tauri/src). The types are the parts of the files that the page uses, as
+// Loads what the page needs to play the story from the app-internal address (see
+// protocol/v1/stories.rs in ../src-tauri/src): it opens the first file of the list, then loads the
+// manifest and the pieces. The types are the parts of the files that the page uses, as
 // ../scripts/make-sample.mjs writes them.
 import type { StoryScene } from './nextSceneId.ts';
 
 const BASE_ADDRESS = 'youstory://localhost';
-const MANIFEST_ADDRESS = `${BASE_ADDRESS}/m/current`;
-const PIECE_ADDRESS_START = `${BASE_ADDRESS}/b/`;
+const LIST_ADDRESS = `${BASE_ADDRESS}/v1/stories`;
+const LIST_NAME = 'the list of stories';
 const MANIFEST_NAME = 'manifest.json';
 const TEXT_TRACK_NAME = 'tracks/en/text.json';
 
@@ -50,10 +51,10 @@ const parseJson = (name: string, text: string) => {
   }
 };
 
-const addressIn = (blobs: Manifest['blobs'], name: string): string => {
+const addressIn = (manifestAddress: string, blobs: Manifest['blobs'], name: string): string => {
   const blob = blobs[name];
   if (!blob) throw new Error(`Cannot load ${name}: ${MANIFEST_NAME} does not list it in blobs`);
-  return `${PIECE_ADDRESS_START}${blob.sha256}`;
+  return new URL(`blob/${blob.sha256}`, manifestAddress).href;
 };
 
 const fetchText = async (
@@ -86,14 +87,14 @@ const videosIn = (timeline: Timeline, name: string): string[] =>
   );
 
 const videoAddressesIn = (
-  blobs: Manifest['blobs'],
+  addressOf: (name: string) => string,
   scenes: StoryScene[],
   timelines: Timeline[],
 ): Record<string, string> => {
   const videos = timelines.flatMap((timeline, position) =>
     videosIn(timeline, scenes[position].timeline),
   );
-  return Object.fromEntries(videos.map((video) => [video, addressIn(blobs, video)]));
+  return Object.fromEntries(videos.map((video) => [video, addressOf(video)]));
 };
 
 /** Every failure is an error whose message can be shown: which piece, and what happened. */
@@ -104,11 +105,16 @@ export const loadStory = async (
   const loadJson = async (name: string, address: string) =>
     parseJson(name, await fetchText(fetchAddress, signal, name, address));
 
-  const manifest: Manifest = await loadJson(MANIFEST_NAME, MANIFEST_ADDRESS);
+  const list: { stories?: string[] } = await loadJson(LIST_NAME, LIST_ADDRESS);
+  const file = required(list.stories?.[0], LIST_NAME, 'file that can be opened');
+  const opened = await loadJson(file, `${LIST_ADDRESS}/${encodeURIComponent(file)}`);
+  const manifestAddress = new URL(required(opened.manifest, file, 'manifest'), BASE_ADDRESS).href;
+  const manifest: Manifest = await loadJson(MANIFEST_NAME, manifestAddress);
   const title = required(manifest.title?.en, MANIFEST_NAME, 'title.en');
   const entry = required(manifest.entry, MANIFEST_NAME, 'entry');
   const blobs = required(manifest.blobs, MANIFEST_NAME, 'blobs');
-  const loadPiece = async (name: string) => loadJson(name, addressIn(blobs, name));
+  const addressOf = (name: string) => addressIn(manifestAddress, blobs, name);
+  const loadPiece = async (name: string) => loadJson(name, addressOf(name));
 
   const [story, texts] = await Promise.all([loadPiece(entry), loadPiece(TEXT_TRACK_NAME)]);
   const scenes: StoryScene[] = story.scenes ?? [];
@@ -119,6 +125,6 @@ export const loadStory = async (
     scenes,
     timelines: Object.fromEntries(scenes.map((scene, position) => [scene.id, timelines[position]])),
     texts,
-    videoAddresses: videoAddressesIn(blobs, scenes, timelines),
+    videoAddresses: videoAddressesIn(addressOf, scenes, timelines),
   };
 };

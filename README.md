@@ -168,11 +168,11 @@ writes is committed. If ffmpeg is missing or fails, the script prints one line a
 
 ## Tauri player (`tools/tauri-player/`)
 
-A Tauri 2 app (React + Vite + TypeScript, npm). At start its Rust side opens one `.youstory` file
-and answers an app-internal address from it. The page loads the story from that address and plays it
-scene by scene, with subtitles, choices and one Play/Pause button, or shows a message that says what
-could not be loaded. The app has its own `package.json` and `package-lock.json`, and its Rust side
-in `src-tauri/` has its own `Cargo.lock`. It needs Node, Rust 1.100.1 and macOS.
+A Tauri 2 app (React + Vite + TypeScript, npm). Its Rust side answers an app-internal address and
+opens one `.youstory` file when the page asks for it. The page loads the story from that address and
+plays it scene by scene, with subtitles, choices and one Play/Pause button, or shows a message that
+says what could not be loaded. The app has its own `package.json` and `package-lock.json`, and its
+Rust side in `src-tauri/` has its own `Cargo.lock`. It needs Node, Rust 1.100.1 and macOS.
 The Rust version is pinned in `.tool-versions`, which mise reads (`mise install` in the repository
 folder installs the pinned versions), and in `rust-toolchain.toml`, which rustup reads.
 
@@ -213,13 +213,20 @@ the safe choice:
 YOUSTORY_FILE=/absolute/path/to/story.youstory npm run tauri dev
 ```
 
-The file is opened once. After fixing the file or changing the variable, restart the app.
+The file is opened once, by the page's request. After fixing the file or changing the variable,
+restart the app.
 
-The page asks for two addresses. They exist only inside the app, without a network port:
+The page asks for these addresses, in this order. They exist only inside the app, without a network
+port:
 
-- `youstory://localhost/m/current`: the manifest;
-- `youstory://localhost/b/<sha256>`: one piece, by its SHA-256 in the manifest. One answer holds at
-  most 1 MiB, so a larger piece needs an HTTP `Range`.
+1. `youstory://localhost/v1/stories`: the files that can be opened, as JSON:
+   `{"stories": ["sample.youstory"]}`. It is the one file named above, without its folder.
+2. `youstory://localhost/v1/stories/<file>`: opens the file, unless it is open already, and gives the
+   address of its manifest, with special characters in the name escaped:
+   `{"file": "sample.youstory", "manifest": "/v1/stories/sample.youstory/manifest.json"}`.
+3. `youstory://localhost/v1/stories/<file>/manifest.json`: the manifest.
+4. `youstory://localhost/v1/stories/<file>/blob/<sha256>`: one piece, by its SHA-256 in the manifest.
+   One answer holds at most 1 MiB, so a larger piece needs an HTTP `Range`.
 
 A request goes from the page to the web view, which hands it to the app's handler for the scheme
 (`src-tauri/src/lib.rs`). The handler calls an axum router (`src-tauri/src/protocol/`), which picks
@@ -229,15 +236,18 @@ each request to stderr (debug builds only), lets the page read every answer
 and called directly, without axum's server, and the answer is made on the thread that received the
 request.
 
-The router also has an API with versions, so far with one address: `youstory://localhost/v1/app`
-gives the app's name and version as JSON. New code goes into `src-tauri/src/protocol/`:
+Every address belongs to a version of the API, so far only to `/v1`. One more address,
+`youstory://localhost/v1/app`, gives the app's name and version as JSON; the page does not ask for
+it. New code goes into `src-tauri/src/protocol/`:
 
 - a new API function: a file in `v1/`, named in `v1/mod.rs`, with its path written without `/v1`;
 - a new version: a folder like `v1/`, nested next to it in `mod.rs`;
 - a new middleware: a file in `middleware/`, placed in the stack in `mod.rs`.
 
-A file that is missing or broken does not stop the app: GET `/v1/app` still answers, and every other
-GET gets status 500 and the reason as text. Another method gets 405, as always.
+A file that is missing or broken does not stop the app: the request that opens it gets status 500 and
+the reason as text, and the next such request tries again. Until the file is open, its manifest and
+its pieces get 409. A file name that is not in the list and any unknown address get 404, and every
+method but GET gets 405.
 
 The content security policy is still unset (`"csp": null` in `src-tauri/tauri.conf.json`). When one
 is set, it has to allow the `youstory:` scheme for fetch (`connect-src`) and for media
