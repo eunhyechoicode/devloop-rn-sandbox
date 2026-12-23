@@ -17,6 +17,8 @@ local changes listed below.
 - `down.sh`: stops the stack and keeps the data. `down.sh --volumes` also deletes the data.
 - `status.sh`: shows containers, the health endpoint and recent web/worker logs (read-only).
   Log lines that mention secrets are dropped and passwords in URLs are shown as `***`.
+- `account-env.sh`: sets `HOME`, `USER` and `LOGNAME` for the three scripts `up.sh`, `down.sh` and
+  `status.sh`, which load it from their own folder. It is not run on its own.
 
 Before the first `up.sh`, `down.sh` says Langfuse is not installed and exits 0;
 `status.sh` says the same and exits 1.
@@ -84,8 +86,9 @@ be able to start, stop and inspect Langfuse. Replace both with your own account 
 
 When Docker Desktop runs under `docker-user`, only `docker-user` can talk to Docker. To let `dev-user`
 start, stop and inspect Langfuse without any other `docker-user` rights, `docker-user` installs root-owned
-copies of the scripts and a narrow sudo rule. `check-ports.sh` is copied into the same folder with
-the same owner and rights, because `up.sh` runs it from there; it needs no sudo rule of its own:
+copies of the scripts and a narrow sudo rule. `account-env.sh` and `check-ports.sh` are copied into
+the same folder with the same owner and rights, because the scripts load or run them from there;
+they need no sudo rule of their own:
 
 ```text
 # /etc/sudoers.d/langfuse  (no arguments allowed, so "down.sh --volumes" stays docker-user-only)
@@ -129,4 +132,8 @@ holds for `docker` and everything else the scripts run from their `PATH`: `/usr/
 the folders above it, and, because Docker Desktop installs `/usr/local/bin/docker` as a
 symlink, the symlink's target and every folder on the way to it (check with
 `ls -ld` on each folder and `readlink -f /usr/local/bin/docker`). After changing the scripts
-here, `docker-user` copies them again.
+here, `docker-user` copies all five files again.
+
+A script looks for `account-env.sh` and `check-ports.sh` in the folder of the path it was called
+by, and stops if the one it needs is not there. So call the scripts by their own path, not through
+a symbolic link in another folder.

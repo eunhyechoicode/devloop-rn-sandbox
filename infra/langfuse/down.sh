@@ -18,25 +18,10 @@ shift
 PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin
 export PATH
 
-# Home folder from the account record of the account running this script, never from $HOME.
-account_home() {
-  local home_dir=""
-  if [ -x /usr/bin/dscl ]; then
-    home_dir=$(/usr/bin/dscl . -read "/Users/$1" NFSHomeDirectory | /usr/bin/sed -n 's/^NFSHomeDirectory: //p')
-  else
-    home_dir=$(/usr/bin/getent passwd "$1" | /usr/bin/cut -d: -f6)
-  fi
-  if [ -z "$home_dir" ] || [ ! -d "$home_dir" ]; then
-    echo "ERROR: no home folder for account $1 in the account record" >&2
-    exit 1
-  fi
-  printf '%s\n' "$home_dir"
-}
-LF_USER=$(/usr/bin/id -un)
-HOME=$(account_home "$LF_USER")
-USER=$LF_USER
-LOGNAME=$LF_USER
-export HOME USER LOGNAME
+# HOME, USER and LOGNAME of the account running this script. The file lies next to this script and
+# needs the same protection; without it the script stops here.
+# shellcheck source=infra/langfuse/account-env.sh
+. "$(dirname "$0")/account-env.sh"
 
 usage() {
   echo "Usage: $0 [--dir DIR] [--volumes]" >&2
