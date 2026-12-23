@@ -92,13 +92,14 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_file_answers_every_other_method_the_same() {
+    fn a_missing_file_answers_every_other_method_like_an_opened_one() {
+        let expected = send(&app(with_file(sample_file(), open)), "POST", "/m/current");
+        assert_eq!(expected.body(), b"only GET is answered");
         let app = app(open(&with_file("", Path::to_path_buf)));
-        let expected = get(&app, "/m/current");
         for method in ["HEAD", "POST", "OPTIONS"] {
             for address in ["/m/current", "/b/71e1b2", "/"] {
                 let response = send(&app, method, address);
-                assert_eq!(response.status(), 500, "{method} {address}");
+                assert_eq!(response.status(), 405, "{method} {address}");
                 assert_eq!(response.headers(), expected.headers());
                 assert_eq!(response.body(), expected.body());
             }

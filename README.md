@@ -233,12 +233,11 @@ The router also has an API with versions, so far with one address: `youstory://l
 gives the app's name and version as JSON. New code goes into `src-tauri/src/protocol/`:
 
 - a new API function: a file in `v1/`, named in `v1/mod.rs`, with its path written without `/v1`;
-- a new version: a folder like `v1/`, nested next to it in `mod.rs` and named in
-  `middleware/only_get.rs`;
+- a new version: a folder like `v1/`, nested next to it in `mod.rs`;
 - a new middleware: a file in `middleware/`, placed in the stack in `mod.rs`.
 
-A file that is missing or broken does not stop the app: `/v1/app` still answers, and every other
-address is then answered with status 500 and the reason as text.
+A file that is missing or broken does not stop the app: GET `/v1/app` still answers, and every other
+GET gets status 500 and the reason as text. Another method gets 405, as always.
 
 The content security policy is still unset (`"csp": null` in `src-tauri/tauri.conf.json`). When one
 is set, it has to allow the `youstory:` scheme for fetch (`connect-src`) and for media

@@ -19,7 +19,7 @@ const NOTHING_HERE: &str = "nothing at this address";
 const RANGE_REQUIRED: &str = "larger than 1 MiB: a Range is required";
 
 // The answer from the opened file, or the reason why it could not be opened.
-pub(super) fn from_file(
+fn from_file(
     file: &StoryFile,
     answer: impl FnOnce(&Youstory) -> Response<Vec<u8>>,
 ) -> Response<Body> {
