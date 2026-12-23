@@ -241,7 +241,8 @@ ends with only the first 8 characters of the hash, and the piece's name follows 
 player of the system reads a clip in small ranges, so one clip is asked for in many parts. The log is
 therefore short by default: the first part of a piece (status 206) has its line, and the parts of the
 same piece that directly follow are counted. The count comes when another line is written, so the one
-of the last clip waits for the next request:
+of the last clip waits for the next request. One thread of its own writes the lines, so no request
+waits for the log, and the last lines can be missing when the app ends suddenly:
 
 ```text
 GET /v1/stories/sample.youstory/blob/cabcdfd8 200 story.json

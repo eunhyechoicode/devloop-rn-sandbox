@@ -1,4 +1,6 @@
+use std::io::{self, Write};
 use std::process::Command;
+use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::{env, thread};
 
 use serde_json::{Value, json};
@@ -774,20 +776,74 @@ fn the_short_log_counts_the_parts_that_directly_follow_the_first() {
     assert_log(test, send_requests, &lines);
 }
 
+// Accepts no text while the other end of the gate exists, then hands every text on.
+struct GatedOutput {
+    gate: Receiver<()>,
+    texts: Sender<String>,
+}
+
+impl Write for GatedOutput {
+    fn write(&mut self, text: &[u8]) -> io::Result<usize> {
+        // Nothing is ever sent through the gate, so this waits until its other end is dropped.
+        let _ = self.gate.recv();
+        let _ = self.texts.send(String::from_utf8(text.into()).unwrap());
+        Ok(text.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+// The app, the end of the gate that keeps it closed, and what the log has written.
+fn app_with_gated_log() -> (App, Sender<()>, Receiver<String>) {
+    let (closed_gate, gate) = channel();
+    let (texts, written) = channel();
+    let log = RequestLog::start(false, GatedOutput { gate, texts });
+    let router = router(Arc::new(StoryFile::already_open(story_for_the_log())));
+    let app = with_middleware_and_log(router, Some(log));
+    (app, closed_gate, written)
+}
+
+#[test]
+fn requests_are_answered_while_the_log_cannot_be_written() {
+    let (app, closed_gate, written) = app_with_gated_log();
+    let paths: Vec<_> = (0..1000).map(|number| format!("/{number}")).collect();
+    for path in &paths {
+        assert_fails(&get(&app, path, None), 404, NOTHING);
+    }
+    assert_eq!(written.try_recv(), Err(TryRecvError::Empty));
+    drop(closed_gate);
+    // The app ends when everything in the queue is written.
+    drop(app);
+    let lines: Vec<_> = paths
+        .iter()
+        .map(|path| format!("GET {path} 404\n"))
+        .collect();
+    assert_eq!(written.try_iter().collect::<Vec<_>>(), lines);
+}
+
+#[cfg(debug_assertions)]
 #[test]
 fn two_apps_do_not_share_a_count() {
-    let send_requests = || {
-        let (first, second) = (app_for_the_log(), app_for_the_log());
-        for app in [&first, &second, &first, &first] {
-            send_for_the_log(app, VIDEO);
-        }
-        for app in [&second, &first] {
-            send_for_the_log(app, JSON);
-        }
-    };
-    let count_line = "    + 2 more parts of media/video/s001.mp4";
-    let lines = [VIDEO_LINE, VIDEO_LINE, JSON_LINE, count_line, JSON_LINE].map(String::from);
-    assert_log("two_apps_do_not_share_a_count", send_requests, &lines);
+    let (first, first_gate, first_log) = app_with_gated_log();
+    let (second, second_gate, second_log) = app_with_gated_log();
+    drop((first_gate, second_gate));
+    let (video_line, json_line) = (format!("{VIDEO_LINE}\n"), format!("{JSON_LINE}\n"));
+    send_for_the_log(&first, VIDEO);
+    // From here on the first app has a run that the second could take over.
+    assert_eq!(first_log.recv().unwrap(), video_line);
+    send_for_the_log(&second, VIDEO);
+    send_for_the_log(&second, JSON);
+    assert_eq!(second_log.recv().unwrap(), video_line);
+    assert_eq!(second_log.recv().unwrap(), json_line);
+    send_for_the_log(&first, VIDEO);
+    send_for_the_log(&first, JSON);
+    let count_line = "    + 1 more part of media/video/s001.mp4\n";
+    assert_eq!(
+        first_log.recv().unwrap(),
+        format!("{count_line}{json_line}")
+    );
 }
 
 #[test]
