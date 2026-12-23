@@ -1,3 +1,5 @@
+import { errorMessage } from "../error/errorMessage.js";
+
 /** What one model's run did: the planned item IDs, the ones the runner returned, the failed calls. */
 export type ModelRun = { planned: string[]; returned: string[]; failedCalls: string[] };
 
@@ -15,7 +17,7 @@ export async function runEachModel(models: string[], runOne: (model: string) => 
       if (modelRun.failedCalls.length) console.error(`${model}: ${modelRun.failedCalls.length} calls failed: ${modelRun.failedCalls.join(", ")}`);
       if (missing.length || modelRun.failedCalls.length) failed.push(model);
     } catch (error) {
-      console.error(`${model}: ${error instanceof Error ? error.message : error}`);
+      console.error(`${model}: ${errorMessage(error)}`);
       failed.push(model);
     }
   }

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { Decide } from "../judge/decideJudgment.js";
 import type { StepResult } from "../observe/StepResult.js";
 import type { RequestedVideo } from "../video/checkVideoFile.js";
+import { VIDEO_MIME } from "../video/videoMime.js";
 import type { Video } from "./geminiVideo.js";
 
 /**
@@ -11,13 +12,12 @@ import type { Video } from "./geminiVideo.js";
  * audio, under 2 KB. Committed, so the mock needs no ffmpeg.
  */
 const MOCK_VIDEO_FILE = join(dirname(fileURLToPath(import.meta.url)), "../../../fixtures/mock-video.mp4");
-const MOCK_VIDEO_MIME = "video/mp4";
 /** The fixed video's own resolution and duration: what a mock run checks it against, whatever the settings say. */
 export const MOCK_VIDEO_REQUEST: RequestedVideo = { resolution: "360p", duration: "5s" };
 
 /** The mock of geminiVideo: the fixed file, no call, no cost. */
 export async function mockVideo(): Promise<StepResult<Video>> {
-  const video = { base64: readFileSync(MOCK_VIDEO_FILE).toString("base64"), mime: MOCK_VIDEO_MIME };
+  const video = { base64: readFileSync(MOCK_VIDEO_FILE).toString("base64"), mime: VIDEO_MIME };
   return { value: video, output: null, metadata: { mock: true } };
 }
 

@@ -1,4 +1,5 @@
 import type { LangfuseClient } from "@langfuse/client";
+import { errorMessage } from "../error/errorMessage.js";
 import type { StepOutcome } from "../observe/generation.js";
 import type { GenerationRef } from "../observe/GenerationRef.js";
 import { generationRule } from "./generationRule.js";
@@ -34,7 +35,7 @@ export async function scoreStep(api: Pick<LangfuseClient["api"], "scores">, fini
     console.log(`score ${ScoreName.KeepsConstraints} | ${observationId} | ${result.verdict} | ${result.comment}`);
     return ScoreStepResult.Scored;
   } catch (error) {
-    console.error(`score step failed for ${observationId}: ${error instanceof Error ? error.message : String(error)}. Retry: ${retryCommand}`);
+    console.error(`score step failed for ${observationId}: ${errorMessage(error)}. Retry: ${retryCommand}`);
     return ScoreStepResult.Failed;
   }
 }

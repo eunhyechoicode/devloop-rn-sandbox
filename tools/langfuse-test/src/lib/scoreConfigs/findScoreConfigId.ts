@@ -1,11 +1,12 @@
 import { fetchScoreConfigs, type ScoreConfigsApi } from "./fetchScoreConfigs.js";
 import type { ScoreName } from "../scores/ScoreName.js";
+import { SyncConfigFlag } from "./parseSyncConfigArgs.js";
 import type { ConfigDataType } from "./ScoreConfigDefinition.js";
 
 /** The score config a score is linked to. */
 export type ScoreConfigRef = { name: ScoreName; id: string };
 
-const SYNC_HINT = "run npm run sync-score-configs -- --run";
+const SYNC_HINT = `run npm run sync-score-configs -- ${SyncConfigFlag.Run}`;
 
 /**
  * The config to use is the one active (not archived) config of the name, with the expected data

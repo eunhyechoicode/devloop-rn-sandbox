@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { LangfuseClient } from "@langfuse/client";
+import { errorMessage } from "../error/errorMessage.js";
 import { runStep } from "../observe/generation.js";
 import { GenerationName } from "../observe/GenerationName.js";
 import type { GenerationRef } from "../observe/GenerationRef.js";
@@ -37,14 +38,14 @@ export async function judgeVideo(run: JudgeRun): Promise<boolean> {
   if (base64 instanceof Error) return failed(`video not read: ${base64.message}`);
   if (base64.length > INLINE_REQUEST_MAX_BYTES) return failed(`the video is ${base64.length} bytes as base64, over the inline limit of ${INLINE_REQUEST_MAX_BYTES}`);
   const outcome = await runStep(GenerationName.JudgeVideo, { model: JUDGE_MODEL, input: run.scene }, () => decideJudgment(run.decide, run.scene, base64));
-  if (!outcome.ok) return failed(outcome.error instanceof Error ? outcome.error.message : String(outcome.error));
+  if (!outcome.ok) return failed(errorMessage(outcome.error));
   try {
     const comment = judgeComment(outcome.value);
     await sendScore(run.api, run.render, { name: ScoreName.VideoJudge, value: outcome.value.score, dataType: ConfigDataType.Numeric, comment }, run.configId);
     console.log(`judge ${ScoreName.VideoJudge} | ${run.render.observationId} | ${outcome.value.score} | ${comment}`);
     return true;
   } catch (error) {
-    return failed(`score not written: ${error instanceof Error ? error.message : String(error)}`);
+    return failed(`score not written: ${errorMessage(error)}`);
   }
 }
 
