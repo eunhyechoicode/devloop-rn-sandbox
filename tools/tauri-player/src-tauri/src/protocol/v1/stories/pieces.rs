@@ -11,7 +11,7 @@ use crate::protocol::range::{MAX_BODY_SIZE, parse_range};
 use crate::protocol::response::{RANGE_UNIT, bad_range, content_type, failure, send_part, start};
 use crate::protocol::{NOTHING_HERE, V1};
 
-pub(super) const RANGE_REQUIRED: &str = "larger than 1 MiB: a Range is required";
+const RANGE_REQUIRED: &str = "larger than 1 MiB: a Range is required";
 
 const LOGGED_HASH_CHARACTERS: usize = 8;
 

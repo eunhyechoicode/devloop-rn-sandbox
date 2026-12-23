@@ -1,7 +1,7 @@
 // Loads what the page needs to play the story from the app-internal address (see
-// protocol/v1/stories.rs in ../src-tauri/src): it opens the first file of the list, then loads the
+// protocol/v1/stories/ in ../src-tauri/src): it opens the first file of the list, then loads the
 // manifest and the pieces. The types are the parts of the files that the page uses, as
-// ../scripts/make-sample.mjs writes them.
+// ../scripts/youstory.mjs (the manifest) and ../scripts/make-sample.mjs (the others) write them.
 import type { StoryScene } from './nextSceneId.ts';
 
 const BASE_ADDRESS = 'youstory://localhost';
