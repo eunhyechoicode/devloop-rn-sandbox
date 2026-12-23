@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::body::{Body, to_bytes};
-use axum::middleware::{from_fn, from_fn_with_state, map_response};
+use axum::middleware::{from_fn, map_response};
 use axum::routing::get;
 use futures_executor::block_on;
 use tauri::http::{Request, Response};
@@ -40,8 +40,7 @@ const V1: &str = "/v1";
 struct ApiDocument;
 
 pub fn app(file: StoryFile) -> App {
-    let file = Arc::new(file);
-    with_middleware(router(file.clone()), file)
+    with_middleware(router(Arc::new(file)))
 }
 
 fn router(file: Arc<StoryFile>) -> Router {
@@ -65,11 +64,11 @@ fn api_routes() -> OpenApiRouter<Arc<StoryFile>> {
 // A request passes the layers from the first to the last, its answer the other way round. They are
 // around the router, not in it: axum takes the text out of every answer to HEAD that its router
 // gives, and adds an Allow header when a known address is asked with another method.
-fn with_middleware(router: Router, file: Arc<StoryFile>) -> App {
+fn with_middleware(router: Router) -> App {
     let service = ServiceBuilder::new()
         .option_layer(cfg!(debug_assertions).then(|| from_fn(log_request)))
         .layer(map_response(allow_any_origin))
-        .layer(from_fn_with_state(file, only_get))
+        .layer(from_fn(only_get))
         .service(router);
     BoxCloneSyncService::new(service)
 }

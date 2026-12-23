@@ -273,8 +273,8 @@ fn the_thread_that_asks_makes_the_answer() {
     let this_thread = || format!("{:?}", thread::current().id());
     let handler = move || async move { this_thread() };
     let file = Arc::new(Ok(sample_story()));
-    let router = router(file.clone()).route("/thread", axum::routing::get(handler));
-    let app = with_middleware(router, file);
+    let router = router(file).route("/thread", axum::routing::get(handler));
+    let app = with_middleware(router);
     let request = Request::get("youstory://localhost/thread");
     let response = answer(&app, request.body(Vec::new()).unwrap());
     assert_eq!(response.body(), this_thread().as_bytes());
@@ -315,12 +315,23 @@ fn another_method_gets_405_under_v1_with_and_without_a_file() {
 }
 
 #[test]
-fn without_a_file_every_method_gets_the_reason_outside_v1() {
+fn without_a_file_get_gets_the_reason_and_another_method_405_outside_v1() {
     let app = app_without_a_file();
-    for method in [Method::GET, Method::HEAD, Method::POST, Method::OPTIONS] {
-        for path in ["/m/current", "/b/5a", "/b/%ff", "/", "/v2/app", "/v1x"] {
-            let response = send(&app, method.clone(), path, Some("bytes=0-1"));
-            assert_fails(&response, 500, NOT_OPEN);
+    for path in ["/m/current", "/b/5a", "/b/%ff", "/", "/v2/app", "/v1x"] {
+        assert_fails(&get(&app, path, Some("bytes=0-1")), 500, NOT_OPEN);
+        for method in [Method::HEAD, Method::POST, Method::OPTIONS] {
+            let response = send(&app, method, path, Some("bytes=0-1"));
+            assert_fails(&response, 405, "only GET is answered");
+        }
+    }
+}
+
+#[test]
+fn another_method_gets_405_under_a_version_that_does_not_exist() {
+    for app in [sample_app(), app_without_a_file()] {
+        for method in [Method::HEAD, Method::POST, Method::OPTIONS] {
+            let response = send(&app, method, "/v2/app", None);
+            assert_fails(&response, 405, "only GET is answered");
         }
     }
 }
