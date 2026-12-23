@@ -18,7 +18,7 @@ LANGFUSE_SECRET_KEY=sk-lf-...
 GEMINI_API_KEY=...
 ```
 
-A `#` starts a comment, also after a value: put a value that contains a `#` in quotes.
+Comments must be on their own line: a `# ...` after a value becomes part of the value.
 
 Optional, also only in the settings file: `GEMINI_TEXT_MODEL`, `GEMINI_VIDEO_MODEL`,
 `GEMINI_VIDEO_RESOLUTION`, `GEMINI_VIDEO_DURATION` (defaults below). The `LF_*` options
