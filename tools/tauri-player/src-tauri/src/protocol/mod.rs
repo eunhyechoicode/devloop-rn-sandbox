@@ -15,23 +15,28 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::body::{Body, to_bytes};
-use axum::middleware::{from_fn, map_response};
+use axum::middleware::from_fn;
 use futures_executor::block_on;
-use tauri::http::{Request, Response, StatusCode};
+use tauri::http::{HeaderValue, Request, Response, StatusCode, header};
 use tower::util::BoxCloneSyncService;
 use tower::{ServiceBuilder, ServiceExt};
+use tower_http::set_header::SetResponseHeaderLayer;
 use utoipa::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
 
 use crate::story_file::StoryFile;
 
-use middleware::{allow_any_origin, log_request, only_get};
+use middleware::{log_request, only_get};
 use response::failure;
 
 /// The router inside its middleware. Built once; each request works on a cheap copy.
 pub type App = BoxCloneSyncService<Request<Body>, Response<Body>, Infallible>;
 
 const V1: &str = "/v1";
+
+// Lets the page read every answer: its own address has another origin. Only this app's own page can
+// reach the address, so its origin does not have to be named.
+const ANY_ORIGIN: HeaderValue = HeaderValue::from_static("*");
 
 const NOTHING_HERE: &str = "nothing at this address";
 
@@ -64,7 +69,10 @@ fn api_routes() -> OpenApiRouter<Arc<StoryFile>> {
 fn with_middleware(router: Router) -> App {
     let service = ServiceBuilder::new()
         .option_layer(cfg!(debug_assertions).then(|| from_fn(log_request)))
-        .layer(map_response(allow_any_origin))
+        .layer(SetResponseHeaderLayer::overriding(
+            header::ACCESS_CONTROL_ALLOW_ORIGIN,
+            ANY_ORIGIN,
+        ))
         .layer(from_fn(only_get))
         .service(router);
     BoxCloneSyncService::new(service)

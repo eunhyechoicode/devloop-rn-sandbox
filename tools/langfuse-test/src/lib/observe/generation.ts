@@ -74,16 +74,7 @@ function printStepLine(outcome: StepOutcome<unknown>): void {
   else console.error(`✗ ${outcome.name} ${seconds(outcome.ms)}`);
 }
 
-/** runStep for callers that want the value: a failed step throws its error, marked with the step name. */
-export async function generation<T>(
-  name: string,
-  attrs: LangfuseGenerationAttributes,
-  call: () => Promise<StepResult<T>>,
-): Promise<T> {
-  return stepValue(await runStep(name, attrs, call));
-}
-
-/** The value of a step, or its error thrown with the step's name, as generation() does. */
+/** The value of a step, or its error thrown with the step's name. */
 export function stepValue<T>(outcome: StepOutcome<T>): T {
   if (outcome.ok) return outcome.value;
   if (outcome.error instanceof Error) Object.assign(outcome.error, { step: outcome.name }); // trace() reports which step failed

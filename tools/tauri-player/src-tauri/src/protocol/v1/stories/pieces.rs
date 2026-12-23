@@ -6,7 +6,7 @@ use tauri::http::{HeaderMap, HeaderValue, Response, StatusCode, Uri, header};
 
 use super::listed_file::ListedFile;
 use crate::format::{ByteRange, Piece};
-use crate::protocol::middleware::LoggedPiece;
+use crate::protocol::middleware::{LoggedPiece, SentBytes};
 use crate::protocol::range::{MAX_BODY_SIZE, parse_range};
 use crate::protocol::response::{RANGE_UNIT, bad_range, content_type, failure, send_part, start};
 use crate::protocol::{NOTHING_HERE, V1};
@@ -80,7 +80,8 @@ fn send_piece(file: &File, piece: &Piece, range: Option<&HeaderValue>) -> Respon
     let content_range = format!("{RANGE_UNIT} {first}-{last}/{size}");
     let head = start(StatusCode::PARTIAL_CONTENT, content_type)
         .header(header::ACCEPT_RANGES, RANGE_UNIT)
-        .header(header::CONTENT_RANGE, content_range);
+        .header(header::CONTENT_RANGE, content_range)
+        .extension(SentBytes(first, last));
     let part = ByteRange {
         offset: offset + first,
         size: last - first + 1,
