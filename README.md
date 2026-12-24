@@ -308,5 +308,6 @@ The Rust side embeds the built page, so `cargo check` and `cargo test` in `src-t
 `npm run build` to have written `dist/` first. CI checks the page (`npm ci`, the typecheck, the unit
 tests and the Vite build), then the Rust code on Linux (`cargo check` and `cargo test`, with the pinned
 Rust version); it runs no Tauri build. The workflow "macOS test app" builds the app on macOS when a
-change touches the player, the files that pin the Rust version or the workflow itself. A person ran the sample on a Mac on 2026-12-23 and it worked (DEV-96);
+change touches the player, the files that pin the Rust version or the workflow itself. A person ran
+the sample on a Mac on 2026-12-23 and it worked (DEV-96);
 the agents' own checks still run without a graphical session.
