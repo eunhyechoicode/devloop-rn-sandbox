@@ -216,6 +216,33 @@ YOUSTORY_FILE=/absolute/path/to/story.youstory npm run tauri dev
 The file is opened once, by the page's request. After fixing the file or changing the variable,
 restart the app.
 
+To test the app on a Mac without building it, download the test build, for Apple Silicon only. On
+GitHub, signed in, open "Actions", then the workflow "macOS test app" and one of its runs that
+passed. At the end of the run's page, under "Artifacts", are two files with the same app, kept for 14
+days. Take one of them:
+
+- `youstory-player-<version>-<arch>-<short commit>.dmg`: open it and drag "YouStory Player" onto
+  "Applications".
+- `youstory-player-<version>-<arch>-<short commit>.zip`: unpack it in Terminal with `ditto`, here into
+  the current folder.
+
+```bash
+ditto -x -k /absolute/path/to/downloaded.zip .
+```
+
+The app is not notarized, so macOS blocks a downloaded copy at first, from the zip and from the DMG
+alike. Try to open it once, then allow it with System Settings > Privacy & Security > Open Anyway.
+
+The app has no file picker yet. A double-click finds no story, because without `YOUSTORY_FILE` (see
+above) the app looks for the sample in the folder where it was built, which your Mac does not have.
+Open it from Terminal with a file, here from the folder that holds the unpacked app:
+
+```bash
+open -n --env YOUSTORY_FILE=/absolute/path/to/story.youstory "YouStory Player.app"
+```
+
+After an installation from the DMG, the path of the app is `"/Applications/YouStory Player.app"`.
+
 The page asks for these addresses, in this order. They exist only inside the app, without a network
 port:
 
@@ -280,6 +307,7 @@ is set, it has to allow the `youstory:` scheme for fetch (`connect-src`) and for
 The Rust side embeds the built page, so `cargo check` and `cargo test` in `src-tauri/` need
 `npm run build` to have written `dist/` first. CI checks the page (`npm ci`, the typecheck, the unit
 tests and the Vite build), then the Rust code on Linux (`cargo check` and `cargo test`, with the pinned
-Rust version); it runs no Tauri build. That the Rust code compiles on macOS is
-checked on the dev server only. A person ran the sample on a Mac on 2026-12-23 and it worked (DEV-96);
+Rust version); it runs no Tauri build. The workflow "macOS test app" builds the app on macOS when a
+change touches the player, the files that pin the Rust version or the workflow itself. A person ran
+the sample on a Mac on 2026-12-23 and it worked (DEV-96);
 the agents' own checks still run without a graphical session.
