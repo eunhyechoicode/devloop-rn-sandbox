@@ -51,21 +51,17 @@ jobs:
           key: ${{ runner.os }}-cargo-${{ steps.rust.outputs.version }}-${{ hashFiles('tools/tauri-player/src-tauri/Cargo.lock') }}
       - run: npm ci
         working-directory: tools/tauri-player
-      - run: APPLE_SIGNING_IDENTITY="-" npm run tauri build -- --bundles app
+      # GitHub sets CI=true: with it, Tauri's DMG script does not arrange the window through Finder.
+      - run: APPLE_SIGNING_IDENTITY="-" npm run tauri build -- --bundles app,dmg
         working-directory: tools/tauri-player
       # The one place that puts together the name of the zip and of the DMG.
       - run: |
           version=$(jq -er .version tools/tauri-player/src-tauri/tauri.conf.json)
           arch=$(lipo -archs "$APP/Contents/MacOS/tauri-player")
           echo "FILE_NAME=youstory-player-$version-$arch-$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
-      - run: ditto -c -k --keepParent "$APP" "$FILE_NAME.zip"
-      # Not Tauri's own DMG bundle: its script starts with this same hdiutil call, then mounts the
-      # image once more to arrange the window.
       - run: |
-          mkdir "$RUNNER_TEMP/dmg"
-          cp -R "$APP" "$RUNNER_TEMP/dmg/"
-          ln -s /Applications "$RUNNER_TEMP/dmg/Applications"
-          hdiutil create -volname "YouStory Player" -srcfolder "$RUNNER_TEMP/dmg" "$FILE_NAME.dmg"
+          ditto -c -k --keepParent "$APP" "$FILE_NAME.zip"
+          mv tools/tauri-player/src-tauri/target/release/bundle/dmg/*.dmg "$FILE_NAME.dmg"
       # The built app, which the zip holds, and its copy inside the DMG. The trap detaches the DMG
       # also when a check fails.
       - run: |
