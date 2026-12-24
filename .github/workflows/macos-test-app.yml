@@ -1,7 +1,7 @@
 name: macOS test app
 
 # Builds the Tauri player for testing only: signed ad-hoc, without an Apple Developer account, and
-# not notarized. The zip is kept as an artifact of the run.
+# not notarized. A zip and a DMG of the same app are kept as artifacts of the run.
 on:
   pull_request:
     paths: &paths
@@ -24,7 +24,7 @@ jobs:
     env:
       APP: tools/tauri-player/src-tauri/target/release/bundle/macos/YouStory Player.app
     steps:
-      # For a pull request its own last commit, not GitHub's merge commit: the zip is named after it.
+      # For a pull request its own last commit, not GitHub's merge commit: the files are named after it.
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -53,29 +53,49 @@ jobs:
         working-directory: tools/tauri-player
       - run: APPLE_SIGNING_IDENTITY="-" npm run tauri build -- --bundles app
         working-directory: tools/tauri-player
-      - run: codesign --verify --deep --strict --verbose=2 "$APP"
+      # The one place that puts together the name of the zip and of the DMG.
       - run: |
-          signature=$(codesign -dv "$APP" 2>&1)
-          echo "$signature"
-          if ! grep -qx 'Signature=adhoc' <<< "$signature"; then
-            echo "::error::The app is not signed ad-hoc"
-            exit 1
-          fi
-      - id: zip
-        run: |
-          arch=$(lipo -archs "$APP/Contents/MacOS/tauri-player")
-          if [ "$arch" != "arm64" ]; then
-            echo "::error::The app is built for '$arch', not for arm64"
-            exit 1
-          fi
           version=$(jq -er .version tools/tauri-player/src-tauri/tauri.conf.json)
-          zip="youstory-player-$version-$arch-$(git rev-parse --short HEAD).zip"
-          ditto -c -k --keepParent "$APP" "$zip"
-          echo "name=$zip" >> "$GITHUB_OUTPUT"
-      # The zip is uploaded as it is, so the artifact has its name.
+          arch=$(lipo -archs "$APP/Contents/MacOS/tauri-player")
+          echo "FILE_NAME=youstory-player-$version-$arch-$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+      - run: ditto -c -k --keepParent "$APP" "$FILE_NAME.zip"
+      # Not Tauri's own DMG bundle: its script starts with this same hdiutil call, then mounts the
+      # image once more to arrange the window.
+      - run: |
+          mkdir "$RUNNER_TEMP/dmg"
+          cp -R "$APP" "$RUNNER_TEMP/dmg/"
+          ln -s /Applications "$RUNNER_TEMP/dmg/Applications"
+          hdiutil create -volname "YouStory Player" -srcfolder "$RUNNER_TEMP/dmg" "$FILE_NAME.dmg"
+      # The built app, which the zip holds, and its copy inside the DMG. The trap detaches the DMG
+      # also when a check fails.
+      - run: |
+          mkdir "$RUNNER_TEMP/volume"
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/volume" "$FILE_NAME.dmg"
+          trap 'hdiutil detach "$RUNNER_TEMP/volume" -force' EXIT
+          for app in "$APP" "$RUNNER_TEMP/volume/"*.app; do
+            codesign --verify --deep --strict --verbose=2 "$app"
+            signature=$(codesign -dv "$app" 2>&1)
+            echo "$signature"
+            if ! grep -qx 'Signature=adhoc' <<< "$signature"; then
+              echo "::error::$app is not signed ad-hoc"
+              exit 1
+            fi
+            arch=$(lipo -archs "$app/Contents/MacOS/tauri-player")
+            if [ "$arch" != "arm64" ]; then
+              echo "::error::$app is built for '$arch', not for arm64"
+              exit 1
+            fi
+          done
+      # Both are uploaded as they are, so each artifact has the name of its file.
       - uses: actions/upload-artifact@v7
         with:
-          path: ${{ steps.zip.outputs.name }}
+          path: ${{ env.FILE_NAME }}.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ env.FILE_NAME }}.dmg
           archive: false
           if-no-files-found: error
           retention-days: 14
