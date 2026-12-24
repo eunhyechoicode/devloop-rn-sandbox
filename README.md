@@ -224,7 +224,7 @@ days. Take one of them:
 - `youstory-player-<version>-<arch>-<short commit>.dmg`: open it and drag "YouStory Player" onto
   "Applications".
 - `youstory-player-<version>-<arch>-<short commit>.zip`: unpack it in Terminal with `ditto`, here into
-  the current folder. `unzip` breaks the app's signature.
+  the current folder.
 
 ```bash
 ditto -x -k /absolute/path/to/downloaded.zip .
