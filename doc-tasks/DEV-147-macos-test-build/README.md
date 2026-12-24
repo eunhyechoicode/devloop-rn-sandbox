@@ -1,4 +1,4 @@
-<!-- devloop-doc story=DEV-147 pr=46 tasks=2 -->
+<!-- devloop-doc story=DEV-147 pr=46 tasks=3 -->
 # DEV-147 · Tauri player: build the macOS test app in CI, with an ad-hoc signature, and keep it as a download of the run
 
 | Item | Value |
@@ -8,12 +8,12 @@
 | Branch | `story/DEV-147-macos-test-build` |
 | Base commit | [`06e9c9d`](https://github.com/eunhyechoicode/devloop-rn-sandbox/commit/06e9c9db039f1a7eb71b51186af16ac431c044a8) |
 | Started | 2026-12-24 04:58:04 UTC |
-| Work items | 2 |
+| Work items | 3 |
 | Team | conductor: Claude Fable 5.2 · developer: Claude Opus 5.6 medium · developer_hard: Claude Opus 5.6 xhigh · reviewer: GPT-6.3-Astra medium · reviewer_hard: GPT-6.3-Astra high · filter: Claude Sonnet 5.6 low · filter_hard: Claude Opus 5.6 medium |
 
 ## Why
 
-The owner asked on 2026-12-24 for the macOS test build of the Tauri player to be made by CI. It is for testing only: there is no Apple Developer account, so the app gets an ad-hoc signature and is neither notarized nor stapled.
+The owner asked on 2026-12-24 for the macOS test build of the Tauri player to be made by CI, and later that day for a DMG next to the zip. It is for testing only: there is no Apple Developer account, so the app gets an ad-hoc signature and is neither notarized nor stapled.
 
 ## Acceptance criteria
 
@@ -36,13 +36,20 @@ The owner asked on 2026-12-24 for the macOS test build of the Tauri player to be
 |---|---|---|---|---|---|---|---|
 | [DEV-149](DEV-149.md) | Task | Tauri player: a GitHub Actions workflow that builds the macOS app with an ad-hoc signature, checks it and uploads the zip | AI, hard lane | [`398786d`](https://github.com/eunhyechoicode/devloop-rn-sandbox/commit/398786de1048c9138436b227d9bda9d94baa3d46) | 0 | PASS | PASS |
 | [DEV-150](DEV-150.md) | Task | README, Tauri player: where to download the macOS test build and how to open it | AI, normal lane | [`a6075e0`](https://github.com/eunhyechoicode/devloop-rn-sandbox/commit/a6075e076f299fdf45be67d2ae4c551e1dd66381) | 0 | PASS | PASS |
+| [DEV-151](DEV-151.md) | Bug | README, Tauri player: the sentence that unzip breaks the app's signature is not true for the zip of the CI run | AI, normal lane | [`362e9f5`](https://github.com/eunhyechoicode/devloop-rn-sandbox/commit/362e9f55910d696e7b4acd63e12f20c9130e09a7) | 0 | PASS | PASS |
 
 ## Found in review
 
 | Where | Review | Severity | Finding | Outcome |
 |---|---|---|---|---|
 | [DEV-150](DEV-150.md) | Review on `a6075e0` | nit | README.md:308–310 — The workflow named CI runs no Tauri build, as stated. Say “The Linux workflow ‘CI’” to make clear that this sentence applies only to that workflow. The next sentence correctly identifies the separate macOS build. | noted; did not block |
+| pull request | Build and test on `ab2467d` | nit | README.md:227 — The claim that `unzip` breaks the app's signature did not hold for this run's zip. I extracted it in two fresh folders with the system UnZip 6.00 on macOS 27.2.1, once with quiet output and once with plain `unzip`. After each extraction, `codesign --verify --deep --strict` exited... | noted; did not block |
 
 ## Pull request
 
-The build and test, the acceptance review and the merge happen on the pull request after this page is written; their results are on the pull request and in Jira.
+| Step | Commit | Result |
+|---|---|---|
+| Build and test | [`ab2467d`](https://github.com/eunhyechoicode/devloop-rn-sandbox/commit/ab2467d0b5ea0104cf893d17c1da1c9408fb25a5) | PASS |
+| Acceptance review | [`ab2467d`](https://github.com/eunhyechoicode/devloop-rn-sandbox/commit/ab2467d0b5ea0104cf893d17c1da1c9408fb25a5) | FAIL |
+
+Anything after these results, and the merge, is on the pull request and in Jira.
